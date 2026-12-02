@@ -10,7 +10,7 @@
     <option value="Good work, but can do better with more effort."><option value="Fair performance. Must take studies more seriously.">
     <option value="Needs to put in more effort, especially in Mathematics and English."><option value="Well behaved and hardworking.">
 </datalist>
-<form method="post" action="<?= e(url('reports/class/' . $class['id'] . '/remarks', $q)) ?>">
+<form method="post" action="<?= e(url('reports/class/' . $class['id'] . '/remarks', $q)) ?>" data-dirty-only>
     <?= csrf_field() ?>
     <div class="card" style="padding:0">
         <div class="table-wrap"><table class="remarks-table">

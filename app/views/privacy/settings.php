@@ -1,6 +1,12 @@
 <div class="page-head"><div><h1>Data protection</h1></div>
     <div class="actions"><a class="btn" href="<?= e(url('privacy')) ?>" target="_blank">View public notice</a></div></div>
 <?php require dirname(__DIR__) . '/setup/_tabs.php'; ?>
+<?php if (trim((string) setting('dpc_registration_no', '')) === ''): ?>
+    <div class="alert alert-warning" style="margin:.75rem 0">You have not entered a Data Protection Commission registration number yet. Register the school as a data controller with the DPC and add the number here before going live.</div>
+<?php endif; ?>
+<?php if (trim((string) setting('privacy_contact', '')) === ''): ?>
+    <div class="alert alert-warning" style="margin:.75rem 0">No contact person is named for data requests. Add one so parents know who to write to.</div>
+<?php endif; ?>
 <div class="cols">
 <form method="post" action="<?= e(url('setup/privacy')) ?>" class="card form">
     <?= csrf_field() ?>

@@ -7,7 +7,8 @@ class DashboardController extends Controller
     public function home(): void
     {
         if (!Auth::check()) {
-            redirect('login');
+            $this->view('auth/home', ['title' => school_name()], null);
+            return;
         }
         $role = Auth::role();
         redirect(can('staff') ? 'dashboard' : ($role === 'parent' ? 'portal' : ($role === 'pupil' ? 'learn' : (can('pickup.gate') ? 'gate' : 'calendar'))));

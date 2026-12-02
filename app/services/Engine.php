@@ -40,6 +40,70 @@ final class Engine
      * may open, in menu order, without repeating a page a picture tile already opens.
      * Administration apps are not tiles: they live in the Administration menu on the top menu bar.
      */
+    /** Launcher sections, in display order. */
+    public const LAUNCH_GROUPS = ['Students & Admissions', 'Teaching & Learning', 'Attendance', 'Live Classes', 'Finance', 'Communication', 'Library & Documents', 'Staff & HR', 'Records & Operations'];
+
+    /** Picture-tile key => launcher section. */
+    private const TILE_GROUP = [
+        'sis' => 'Students & Admissions', 'admission' => 'Students & Admissions', 'crm' => 'Students & Admissions',
+        'course' => 'Teaching & Learning', 'gradebook' => 'Teaching & Learning', 'exam' => 'Teaching & Learning',
+        'lms' => 'Teaching & Learning', 'assignment' => 'Teaching & Learning', 'timetable' => 'Teaching & Learning',
+        'attendance' => 'Attendance',
+        'live' => 'Live Classes', 'zoom' => 'Live Classes', 'meet' => 'Live Classes', 'teams' => 'Live Classes',
+        'financial' => 'Finance',
+        'whatsapp' => 'Communication', 'event' => 'Communication',
+        'library' => 'Library & Documents', 'document' => 'Library & Documents',
+    ];
+
+    /** AppMenu top-level group => launcher section (for the remaining menu apps). */
+    private const MENU_GROUP_MAP = [
+        'Admissions & Students' => 'Students & Admissions',
+        'Subject Management' => 'Teaching & Learning',
+        'Exams & Results' => 'Teaching & Learning',
+        'Timetable & Calendar' => 'Teaching & Learning',
+        'Communication' => 'Communication',
+        'Staff & HR' => 'Staff & HR',
+        'School services' => 'Records & Operations',
+        'School records' => 'Records & Operations',
+    ];
+
+    /** Specific menu apps that belong in a tidier section than their menu group implies: route => section. */
+    private const APP_ROUTE_GROUP = [
+        'fees' => 'Finance', 'payroll' => 'Staff & HR', 'leave' => 'Attendance', 'quizzes' => 'Teaching & Learning',
+    ];
+
+    /** The launcher tiles grouped into sections: sectionLabel => [key => [label, href, icon]], in order, empties dropped. */
+    public static function grouped(): array
+    {
+        $groups = array_fill_keys(self::LAUNCH_GROUPS, []);
+        $used = [];
+        foreach (self::TILES as $k => [$label, $targets]) {
+            $pick = null;
+            foreach ($targets as $t) {
+                if (Modules::target(['', '', '', '', '', [[$t[0], $t[1]]]]) !== null) {
+                    $pick = $t;
+                    break;
+                }
+            }
+            if ($pick === null) {
+                continue;
+            }
+            $g = self::TILE_GROUP[$k] ?? 'Records & Operations';
+            $groups[$g][$k] = [$label, url($pick[0], $pick[2] ?? []), $k];
+            $used[$pick[0]] = true;
+        }
+        $role = Auth::role();
+        foreach (Menu::visible() as [$r, $label, $grp, $icon]) {
+            if ($grp === Menu::ADMIN || isset($used[$r]) || ($role === 'super_admin' && in_array($r, ['portal', 'learn'], true))) {
+                continue;
+            }
+            $g = self::APP_ROUTE_GROUP[$r] ?? self::MENU_GROUP_MAP[$grp] ?? 'Records & Operations';
+            $groups[$g]['app:' . $r] = [$label, url($r), $icon];
+            $used[$r] = true;
+        }
+        return array_filter($groups); // drop empty sections, keep order
+    }
+
     public static function tiles(): array
     {
         $out = [];

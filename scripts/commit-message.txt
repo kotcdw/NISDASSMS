@@ -1,0 +1,9 @@
+Panel always replaces page tab rows; restore sign-in background picture
+
+- A second row of tabs never shows next to the left panel: any page links the panel was missing are added to it under "More pages"
+- Finance panel rearranged: Overview, Fees, Cash Book, Purchasing, Payroll, Ledger & assets; no repeated links or one-item headings
+- Payroll engine page: the left panel no longer sits inside the page's card
+- Put back assets/img/children.svg (the default sign-in background the app falls back to)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0196n1usQFaRJa81cbXHZoLh

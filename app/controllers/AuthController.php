@@ -8,7 +8,8 @@ class AuthController extends Controller
         if (Auth::check()) {
             redirect('');
         }
-        $this->view('auth/login', ['title' => 'Sign in', 'notices' => Notices::forLogin()], null);
+        // No separate login page: show the homepage with the sign-in panel open.
+        $this->view('auth/home', ['title' => 'Sign in', 'openSignin' => true], null);
     }
 
     public function login(): void

@@ -57,6 +57,10 @@ class BeceController extends Controller
                  ON DUPLICATE KEY UPDATE index_no = VALUES(index_no), nia_no = VALUES(nia_no)',
                 [$pid, $year['id'], $i ?: null, $n ?: null]
             );
+            if ($n !== '') {
+                // Keep the pupil's master record in step with the BECE entry.
+                db()->run('UPDATE pupils SET ghana_card_no = ? WHERE id = ?', [$n, $pid]);
+            }
             $saved++;
         }
         audit('bece_numbers_saved', 'academic_years', (int) $year['id'], ['count' => $saved]);
@@ -163,7 +167,7 @@ class BeceController extends Controller
     {
         return db()->all(
             "SELECT p.id, p.admission_no, p.first_name, p.middle_name, p.last_name, p.gender, p.date_of_birth, p.photo_path, c.name AS class_name,
-                    b.index_no, b.nia_no, b.results, b.aggregate,
+                    b.index_no, COALESCE(b.nia_no, p.ghana_card_no) AS nia_no, b.results, b.aggregate,
                     (SELECT g.name FROM pupil_guardian pg JOIN guardians g ON g.id = pg.guardian_id WHERE pg.pupil_id = p.id ORDER BY pg.is_primary DESC LIMIT 1) AS guardian_name,
                     (SELECT g.phone FROM pupil_guardian pg JOIN guardians g ON g.id = pg.guardian_id WHERE pg.pupil_id = p.id ORDER BY pg.is_primary DESC LIMIT 1) AS guardian_phone
              FROM enrolments e JOIN classes c ON c.id = e.class_id JOIN levels l ON l.id = c.level_id JOIN pupils p ON p.id = e.pupil_id

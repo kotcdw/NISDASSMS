@@ -6,12 +6,16 @@ class TeacherRecordController extends Controller
 {
     public function index(): void
     {
+        $show = (string) ($_GET['show'] ?? 'all');
+        if (!in_array($show, ['all', 'teaching', 'non_teaching'], true)) $show = 'all';
         $rows = db()->all(
             "SELECT s.id, s.user_id, s.staff_no, s.name, s.phone, s.position, s.category, s.employment, s.start_date, s.is_active, u.email, u.role
-             FROM staff s LEFT JOIN users u ON u.id = s.user_id
-             WHERE s.category = 'teaching' ORDER BY s.is_active DESC, s.name"
+             FROM staff s LEFT JOIN users u ON u.id = s.user_id "
+            . ($show === 'all' ? '' : "WHERE s.category = ? ")
+            . "ORDER BY s.is_active DESC, s.category, s.name",
+            $show === 'all' ? [] : [$show]
         );
-        $this->view('teacher_records/index', ['title' => 'Teacher records', 'rows' => $rows]);
+        $this->view('teacher_records/index', ['title' => 'Staff records', 'rows' => $rows, 'show' => $show]);
     }
 
     public function create(): void

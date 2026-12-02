@@ -9,13 +9,6 @@
         </div></details>
     </div></div>
 <?php require __DIR__ . '/_tabs.php'; ?>
-<div class="grid-2">
-    <div class="card" style="margin:0"><h2>Must set up 2-step sign-in <?= $findings['no2fa_required'] ? badge((string) count($findings['no2fa_required']), 'bad') : '' ?></h2><?php $list($findings['no2fa_required'], 'Everyone who must has set it up.'); ?></div>
-    <div class="card" style="margin:0"><h2>Sensitive access without 2-step sign-in <?= $findings['no2fa_high'] ? badge((string) count($findings['no2fa_high']), 'warn') : '' ?></h2><?php $list($findings['no2fa_high'], 'None.'); ?></div>
-    <div class="card" style="margin:0"><h2>Not used for 60+ days <?= $findings['dormant'] ? badge((string) count($findings['dormant']), 'warn') : '' ?></h2><?php $list($findings['dormant'], 'None.', fn($u) => $u['days'] . ' days'); ?><p class="hint">Switch off accounts of staff who have left.</p></div>
-    <div class="card" style="margin:0"><h2>Never signed in / temporary password</h2><?php $list(array_merge($findings['never'], array_filter($findings['temp'], fn($u) => $u['last_login_at'])), 'None.'); ?></div>
-</div>
-<?php if ($warnings): ?><div class="card"><h2>Combinations to review</h2><ul style="margin:0;padding-left:1.1rem"><?php foreach ($warnings as [$r, $w]): ?><li><strong><?= e($r) ?></strong>: <?= e($w) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 <div class="xgrid-box" data-xgrid="security-events" data-xgrid-file="security-events" style="margin-top:1.2rem">
 <div class="page-head"><div><h2>Recent security events</h2></div></div>
 <div class="xg-scroll"><table class="xgrid">

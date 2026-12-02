@@ -238,6 +238,15 @@ class MessageController extends Controller
         redirect('messages/settings');
     }
 
+    /** "Check account" button (Profile → App settings → Messaging settings). */
+    public function smsBalance(): void
+    {
+        $r = SmsGateway::balance();
+        audit('sms_balance_checked', 'settings', null, ['ok' => $r['ok']]);
+        flash($r['ok'] ? 'success' : 'error', $r['message']);
+        redirect('messages/settings');
+    }
+
     // ---- In-app inbox (every signed-in user) -------------------------------------------
 
     public function inbox(): void

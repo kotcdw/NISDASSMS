@@ -179,3 +179,16 @@ th, td { border: 1px solid #9ca3af; padding: 4px 6px; vertical-align: middle; }
 
 /* Phones: Print button easy to tap */
 @media (max-width: 600px) { .toolbar button { min-height: 40px; } }
+
+/* GES admission register */
+.adm-reg { font-size: 8.5px; }
+.adm-reg th, .adm-reg td { padding: 2px 4px; vertical-align: top; }
+.adm-reg th { background: #173b6b; color: #fff; font-size: 8px; text-align: left; text-transform: uppercase; letter-spacing: .02em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.adm-reg td + td, .adm-reg th + th { border-left: 1px solid #c8ced8; }
+.adm-reg .c { text-align: center; white-space: nowrap; }
+.adm-reg tbody tr:nth-child(even) td { background: #f7f9fc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.adm-reg-summary { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 10px; margin: 0 0 8px; }
+.adm-reg-filter { background: #f3f6fb; border-bottom: 1px solid #d8dfea; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm-reg-filter label { font-size: 12px; display: flex; gap: 4px; align-items: center; }
+.adm-reg-filter input, .adm-reg-filter select { font: inherit; font-size: 12px; padding: 4px 6px; }
+

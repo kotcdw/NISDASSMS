@@ -55,6 +55,7 @@ $router->post('setup/privacy/anonymise', 'PrivacyController@anonymise', 'users.m
 $router->get('privacy', 'PrivacyController@notice', null);
 
 // Users
+$router->get('hr', 'HrController@index', 'users.manage');
 $router->get('users', 'UserController@index', 'users.manage');
 $router->get('users/create', 'UserController@create', 'users.manage');
 $router->post('users', 'UserController@store', 'users.manage');
@@ -74,7 +75,6 @@ $router->get('security/matrix', 'SecurityController@matrix', 'security.manage');
 $router->post('security/matrix', 'SecurityController@saveMatrix', 'security.manage');
 $router->get('security/settings', 'SecurityController@settings', 'app.configure');
 $router->post('security/settings', 'SecurityController@saveSettings', 'app.configure');
-$router->get('security/review', 'SecurityController@review', 'security.manage');
 
 // Academic calendar
 $router->get('calendar', 'CalendarController@index', 'calendar.view');
@@ -109,6 +109,7 @@ $router->post('pupils/{id}/guardians', 'PupilController@addGuardian', 'pupils.ma
 $router->post('pupils/{id}/guardians/{guardian}', 'PupilController@updateGuardian', 'pupils.manage');
 $router->post('pupils/{id}/guardians/{guardian}/remove', 'PupilController@removeGuardian', 'pupils.manage');
 $router->post('pupils/{id}/status', 'PupilController@changeStatus', 'pupils.manage');
+$router->post('pupils/{id}/delete', 'PupilController@destroy', 'pupils.manage');
 
 // Audit
 $router->get('audit', 'AuditController@index', 'audit.view');
@@ -456,8 +457,6 @@ $router->post('imports', 'ImportController@upload', 'imports.manage');
 $router->get('imports/preview', 'ImportController@preview', 'imports.manage');
 $router->post('imports/commit', 'ImportController@commit', 'imports.manage');
 $router->post('imports/cancel', 'ImportController@cancel', 'imports.manage');
-$router->get('golive', 'GoLiveController@index', 'golive.manage');
-$router->post('golive/tick', 'GoLiveController@tick', 'golive.manage');
 
 // ---- Sprint 9: payroll, library, transport, health, BECE -----------------------------
 $router->get('payroll', 'PayrollController@index', 'payroll.view');
@@ -520,12 +519,11 @@ $router->get('bece/results', 'BeceController@results', 'bece.view');
 $router->post('bece/results', 'BeceController@saveResults', 'bece.manage');
 
 // ---- Sprint 10: setup wizard, reports, extras, demo ------------------------------------
-$router->get('setup/wizard', 'WizardController@index', 'app.configure');
-$router->post('setup/wizard', 'WizardController@run', 'app.configure');
-$router->post('messages/balance', 'WizardController@smsBalance', 'app.configure');
-$router->post('fees/settings/test', 'WizardController@paymentTest', 'app.configure');
+$router->post('messages/balance', 'MessageController@smsBalance', 'app.configure');
+$router->post('fees/settings/test', 'FeeController@paymentTest', 'app.configure');
 $router->get('analytics', 'AnalyticsController@index', 'analytics.view');
 $router->get('pupils/class-list', 'PupilDocsController@classList', 'pupils.view');
+$router->get('pupils/admission-register', 'PupilDocsController@admissionRegister', 'pupils.view');
 $router->get('pupils/id-cards', 'PupilDocsController@idCards', 'pupils.view');
 $router->get('pupils/{id}/letter', 'PupilDocsController@letter', 'pupils.manage');
 $router->get('attendance/class/{id}/month', 'PupilDocsController@monthRegister', 'attendance.view');
@@ -829,6 +827,8 @@ $router->post('visitors/{id}/out', 'RegisterController@signOutVisitor', 'visitor
 $router->get('movements', 'RegisterController@movements', 'staff');
 $router->post('movements', 'RegisterController@goOut', 'staff');
 $router->post('movements/{id}/back', 'RegisterController@comeBack', 'staff');
+$router->post('movements/{id}/approve', 'RegisterController@approveMovement', 'staff');
+$router->post('movements/{id}/decline', 'RegisterController@declineMovement', 'staff');
 $router->get('staff-leave', 'StaffLeaveController@index', 'staff');
 $router->post('staff-leave', 'StaffLeaveController@store', 'staff');
 $router->post('staff-leave/{id}/decide', 'StaffLeaveController@decide', 'staffleave.approve');

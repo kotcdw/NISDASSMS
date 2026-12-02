@@ -10,7 +10,7 @@ class ModuleController extends Controller
         if (!can('staff')) {
             redirect(portal_home()); // parents and students only see their own portal
         }
-        $this->view('modules/engine', ['title' => 'NISDAS APPS', 'tiles' => Engine::tiles()]);
+        $this->view('modules/engine', ['title' => 'NISDAS APPS', 'groups' => Engine::grouped()]);
     }
 
     /** Feature guide: a card per feature with a "learn more" page. */

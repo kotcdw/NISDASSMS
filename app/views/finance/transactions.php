@@ -17,7 +17,7 @@ if (!isset($tabs[$kind])) $kind = 'all';
     <?php require __DIR__ . '/_actions.php'; ?>
 </div>
 <?php require __DIR__ . '/_tabs.php'; ?>
-<?= card_tabs($tabs, $kind, 4, 'Entries to show') ?>
+<?= card_tabs($tabs, $kind, 5, 'Entries to show') ?>
 <div class="xg-scroll"><table class="xgrid">
     <thead><tr><?= list_th(['date' => ['Date', 'date'], 'no' => ['No.'], 'details' => ['Details'], 'party' => ['Paid to / from'], 'category' => ['Category'], 'account' => ['Account'], 'amount' => ['GH₵', 'num', 'num'], 'status' => ['Status']]) ?></tr></thead>
     <tbody>

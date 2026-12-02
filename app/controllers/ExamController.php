@@ -4,6 +4,15 @@ declare(strict_types=1);
 /** Exams & assessments: score sheets, approval workflow, grading setup, subject allocations. */
 class ExamController extends Controller
 {
+    /** The five weighted score parts, in order: key => [label, sort]. 'exam' is the end-of-term exam. */
+    public const COMPONENTS = [
+        'class_test' => ['Class Tests', 1],
+        'midterm'    => ['Mid-term Exams', 2],
+        'project'    => ['Project Work', 3],
+        'group'      => ['Group Work', 4],
+        'exam'       => ['End-of-term Exam', 5],
+    ];
+
     public const SHEET_STATUS = ['draft' => ['Draft', 'warn'], 'submitted' => ['Submitted', 'info'], 'approved' => ['Approved', 'good']];
 
     public function index(): void
@@ -161,13 +170,14 @@ class ExamController extends Controller
         [$cs, $term] = $this->editable($csId);
         $title = mb_substr(trim((string) ($_POST['title'] ?? '')), 0, 80);
         $max = (float) ($_POST['max_mark'] ?? 0);
-        $kind = ($_POST['kind'] ?? '') === 'exam' ? 'exam' : 'class';
+        $category = array_key_exists((string) ($_POST['category'] ?? ''), self::COMPONENTS) ? (string) $_POST['category'] : 'class_test';
+        $kind = $category === 'exam' ? 'exam' : 'class';
         if ($title === '' || $max <= 0 || $max > 1000) {
             flash('error', 'Give the item a name and a maximum mark between 1 and 1000.');
             redirect('exams/sheet/' . $csId, ['term' => $term['id']]);
         }
         db()->insert('assessments', [
-            'term_id' => $term['id'], 'class_subject_id' => $csId, 'kind' => $kind, 'title' => $title, 'max_mark' => $max,
+            'term_id' => $term['id'], 'class_subject_id' => $csId, 'kind' => $kind, 'category' => $category, 'title' => $title, 'max_mark' => $max,
             'sort_order' => (int) db()->value('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM assessments WHERE term_id = ? AND class_subject_id = ? AND kind = ?', [$term['id'], $csId, $kind]),
             'created_by' => Auth::id(),
         ]);
@@ -269,6 +279,7 @@ class ExamController extends Controller
         foreach ($schemes as &$s) {
             $s['bands'] = Results::bands((int) $s['id'], 'grade');
             $s['level_bands'] = Results::bands((int) $s['id'], 'level') ?: self::nacaLevels();
+            $s['components'] = Results::components((int) $s['id'], (float) $s['class_weight'], (float) $s['exam_weight']);
         }
         unset($s);
         $this->view('exams/setup', ['title' => 'Grading setup', 'schemes' => $schemes]);
@@ -277,11 +288,22 @@ class ExamController extends Controller
     public function saveScheme(int $id): void
     {
         $scheme = db()->one('SELECT * FROM grading_schemes WHERE id = ?', [$id]) ?? $this->notFound();
-        $cw = (int) ($_POST['class_weight'] ?? 30);
-        $ew = (int) ($_POST['exam_weight'] ?? 70);
+        $weights = [];
+        $sum = 0;
+        foreach (self::COMPONENTS as $key => [$label, $sort]) {
+            $v = (int) ($_POST['w'][$key] ?? 0);
+            if ($v < 0 || $v > 100) {
+                flash('error', 'Each weight must be between 0 and 100.');
+                redirect('exams/setup#' . $scheme['category']);
+            }
+            $weights[$key] = $v;
+            $sum += $v;
+        }
+        $cw = $weights['class_test'] + $weights['midterm'] + $weights['project'] + $weights['group'];
+        $ew = $weights['exam'];
         $pass = (float) ($_POST['pass_mark'] ?? 50);
-        if ($cw < 0 || $ew < 0 || $cw + $ew !== 100 || $pass < 0 || $pass > 100) {
-            flash('error', 'Class score and exam weights must add up to 100, and the pass mark must be between 0 and 100.');
+        if ($sum !== 100 || $pass < 0 || $pass > 100) {
+            flash('error', 'The five weights (Class Tests, Mid-term Exams, Project Work, Group Work, End-of-term Exam) must add up to 100%, and the pass mark must be between 0 and 100.');
             redirect('exams/setup#' . $scheme['category']);
         }
         $bands = $this->bandsInput('bands');
@@ -305,12 +327,17 @@ class ExamController extends Controller
             $levels['0'] = $b;
             $levelNote = " The lowest level ({$b['grade']}) now starts at 0.";
         }
-        db()->transaction(function (Database $d) use ($id, $cw, $ew, $pass, $bands, $levels, $showLevels) {
+        db()->transaction(function (Database $d) use ($id, $cw, $ew, $pass, $bands, $levels, $showLevels, $weights) {
             $d->update('grading_schemes', [
                 'class_weight' => $cw, 'exam_weight' => $ew, 'pass_mark' => $pass,
                 'show_position' => isset($_POST['show_position']) ? 1 : 0, 'use_aggregate' => isset($_POST['use_aggregate']) ? 1 : 0,
                 'show_levels' => $showLevels,
             ], 'id = ?', [$id]);
+            foreach (self::COMPONENTS as $key => [$label, $sort]) {
+                $d->run('INSERT INTO grading_components (scheme_id, component_key, label, weight, is_exam, sort_order) VALUES (?, ?, ?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE weight = VALUES(weight), label = VALUES(label), sort_order = VALUES(sort_order)',
+                    [$id, $key, $label, $weights[$key], $key === 'exam' ? 1 : 0, $sort]);
+            }
             $d->run('DELETE FROM grade_bands WHERE scheme_id = ?', [$id]);
             foreach (['grade' => $bands, 'level' => $levels] as $set => $rows) {
                 foreach ($rows as $b) {
@@ -339,6 +366,12 @@ class ExamController extends Controller
         $scheme = db()->one('SELECT * FROM grading_schemes WHERE id = ?', [$id]) ?? $this->notFound();
         db()->transaction(function (Database $d) use ($id) {
             $d->update('grading_schemes', ['class_weight' => 50, 'exam_weight' => 50, 'pass_mark' => 40, 'show_position' => 1], 'id = ?', [$id]);
+            foreach (['class_test' => 50, 'midterm' => 0, 'project' => 0, 'group' => 0, 'exam' => 50] as $key => $wv) {
+                [$label, $sort] = self::COMPONENTS[$key];
+                $d->run('INSERT INTO grading_components (scheme_id, component_key, label, weight, is_exam, sort_order) VALUES (?, ?, ?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE weight = VALUES(weight)',
+                    [$id, $key, $label, $wv, $key === 'exam' ? 1 : 0, $sort]);
+            }
             $d->run("DELETE FROM grade_bands WHERE scheme_id = ? AND band_set = 'grade'", [$id]);
             foreach (self::SCHOOL_PRESET as [$min, $g, $r]) {
                 $d->insert('grade_bands', ['scheme_id' => $id, 'band_set' => 'grade', 'min_score' => $min, 'grade' => $g, 'remark' => $r]);

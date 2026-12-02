@@ -8,7 +8,6 @@ $adminItems = Engine::admin();
 $appSettings = can('app.configure') ? [
     ['School & academic setup', 'setup'],
     ['Class subjects', 'setup/subjects'],
-    ['Setup checklist', 'setup/wizard'],
     ['Modules & features', 'setup/modules'],
     ['Data protection', 'setup/privacy'],
     ['Data requests', 'setup/privacy/requests'],
@@ -74,9 +73,9 @@ if (preg_match_all('#<details[^>]*\bdata-sidepanel\b.*?</details>#s', $content, 
     }
 }
 // Finance destinations, including the Payroll links grouped here, share one navigation.
-$financeMenu = $isStaff && ($anArea === 'Finance' || FinanceMenu::groupOf($route) !== null) ? FinanceMenu::visible() : [];
+$financeMenu = []; // gnav prototype: the global sidebar replaces the per-area finance panel
 // Left app panel (same style as the Finance panel): the app's modules as collapsible groups with their pages (8 Nov 2026)
-$appName = $isStaff ? AppMenu::forRoute($route) : null;
+$appName = null; // gnav prototype: the global sidebar replaces the per-area app panel
 $appPanel = $appName !== null ? AppMenu::visible($appName) : [];
 if (count(AppMenu::paths($appPanel)) < 2) {
     [$appName, $appPanel] = [null, []];
@@ -173,7 +172,8 @@ $staffSign = function (string $cls) use ($myIn): void { ?>
 <body class="app-body<?= !empty($bodyClass) ? ' ' . e($bodyClass) : '' ?>">
 <a class="skip-link" href="#main">Skip to the page</a>
 <?php if (is_demo()): ?><div class="demo-banner">PRACTICE COPY — made-up records for training. Nothing here affects the real school records, and no SMS are sent. <a href="<?= e(rtrim(dirname(app_base()), '/\\') . '/') ?>">Go to the real system</a></div><?php endif; ?>
-<div class="shell">
+<div class="shell<?= $isStaff ? ' has-gnav' : '' ?>">
+    <?php if ($isStaff) { require __DIR__ . '/_gnav.php'; } ?>
     <div class="app-main">
         <header class="topbar">
             <a class="tb-brand" href="<?= e($home) ?>" title="<?= e(school_name()) ?> — home"><img src="<?= e(app_logo_url()) ?>" alt="<?= e(school_name()) ?>"></a>
@@ -229,17 +229,17 @@ $staffSign = function (string $cls) use ($myIn): void { ?>
                         </div>
                         <?php endif; ?>
 
-                        <?php if ($adminItems): ?>
-                        <div class="pf-section pf-links pf-admin">
-                            <div class="pf-label">Administration</div>
+                        <?php if ($adminItems): $adminOpen = false; foreach ($adminItems as $ai) { if (($ai[2] ?? null) === $adminNow) { $adminOpen = true; break; } } ?>
+                        <details class="pf-section pf-links pf-admin pf-group"<?= $adminOpen ? ' open' : '' ?>>
+                            <summary class="pf-label">Administration</summary>
                             <?php foreach ($adminItems as [$label, $href, $r]): ?><a href="<?= e($href) ?>"<?= $r === $adminNow ? ' class="active" aria-current="page"' : '' ?>><span class="pf-ico">⚙</span><?= e($label) ?></a><?php endforeach; ?>
-                        </div>
+                        </details>
                         <?php endif; ?>
-                        <?php if ($appSettings): ?>
-                        <div class="pf-section pf-links pf-app-settings">
-                            <div class="pf-label">App settings</div>
+                        <?php if ($appSettings): $appOpen = false; foreach ($appSettings as $as) { $ap = strtok($as[1], '#'); if ($ap === $route || ($ap !== 'setup' && str_starts_with($route, $ap . '/'))) { $appOpen = true; break; } } ?>
+                        <details class="pf-section pf-links pf-app-settings pf-group"<?= $appOpen ? ' open' : '' ?>>
+                            <summary class="pf-label">App settings</summary>
                             <?php foreach ($appSettings as [$label, $r]): $path = strtok($r, '#'); $active = $path === $route || ($path !== 'setup' && str_starts_with($route, $path . '/')); ?><a href="<?= e(url($r)) ?>"<?= $active ? ' class="active" aria-current="page"' : '' ?>><span class="pf-ico">⚙</span><?= e($label) ?></a><?php endforeach; ?>
-                        </div>
+                        </details>
                         <?php endif; ?>
 
                         <div class="pf-section pf-links">
@@ -332,7 +332,7 @@ $staffSign = function (string $cls) use ($myIn): void { ?>
             <input type="checkbox" id="app-panel-check" class="app-panel-check">
             <label for="app-panel-check" class="btn app-panel-open"><?= Icons::svg('apps') ?><?= e($appName) ?> menu</label>
             <button type="button" class="btn app-panel-show" data-app-panel-toggle><?= Icons::svg('apps') ?>Show <?= e($appName) ?> menu</button>
-            <div class="finance-module-layout app-panel-layout">
+            <div class="finance-module-layout app-panel-layout<?= $appName === 'Admissions & Students' ? ' sidebar-proto' : '' ?>">
                 <aside class="card finance-overview-sidebar app-panel" aria-label="<?= e($appName) ?> pages">
                     <button type="button" class="app-panel-hide" data-app-panel-toggle title="Hide this menu to give the page the full width">‹ Hide menu</button>
                     <?php foreach ($appPanel as $apGroup => $apSections): ?>

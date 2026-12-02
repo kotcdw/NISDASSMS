@@ -1,3 +1,4 @@
+<p class="crumb-back"><a href="<?= e(url('finance')) ?>">← Finance</a></p>
 <div class="xgrid-box" data-xgrid="petty-boxes" data-xgrid-file="petty-cash-boxes">
 <div class="page-head">
     <div><h1>Petty cash</h1></div>

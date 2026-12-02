@@ -149,14 +149,22 @@ class ReportController extends Controller
                 if (!isset($roster[$pid]) || !is_array($r)) {
                     continue;
                 }
-                $data = [
-                    'teacher_remark' => $cut($r['teacher_remark'] ?? '', 255),
-                    'promotion' => in_array($r['promotion'] ?? '', ['promoted', 'repeated', 'on_trial'], true) ? $r['promotion'] : '',
-                    'updated_by' => Auth::id(),
-                ];
-                if ($canHead) {
+                // Only the fields actually submitted are written, so a save never clobbers a field
+                // another person changed concurrently. (The form submits only changed fields.)
+                $data = [];
+                if (array_key_exists('teacher_remark', $r)) {
+                    $data['teacher_remark'] = $cut($r['teacher_remark'] ?? '', 255);
+                }
+                if (array_key_exists('promotion', $r)) {
+                    $data['promotion'] = in_array($r['promotion'] ?? '', ['promoted', 'repeated', 'on_trial'], true) ? $r['promotion'] : '';
+                }
+                if ($canHead && array_key_exists('head_remark', $r)) {
                     $data['head_remark'] = $cut($r['head_remark'] ?? '', 255);
                 }
+                if (!$data) {
+                    continue;
+                }
+                $data['updated_by'] = Auth::id();
                 $exists = $d->value('SELECT id FROM report_remarks WHERE term_id = ? AND pupil_id = ?', [$term['id'], $pid]);
                 if ($exists) {
                     $d->update('report_remarks', $data, 'id = ?', [$exists]);

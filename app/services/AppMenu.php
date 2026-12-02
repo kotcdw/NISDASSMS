@@ -11,7 +11,6 @@ final class AppMenu
         'Admissions & Students' => [
             'Admission' => [
                 '' => [
-                    ['admission', 'Applications', 'Review applications and move them through the stages', 'admission.view'],
                     ['admission/create', 'New application', 'Enter an application taken at the office', 'admission.manage'],
                     ['admission/merit', 'Merit list', 'Entrance scores and offering places', 'admission.view'],
                 ],
@@ -24,6 +23,7 @@ final class AppMenu
             'Students' => [
                 '' => [
                     ['pupils', 'Student list', 'Find a student; records, guardians and documents', 'pupils.view'],
+                    ['pupils/admission-register', 'Admission register', 'GES-style register of learners for the year', 'pupils.view'],
                     ['pupils/class-list', 'Class lists', 'Print a list of each class', 'pupils.view'],
                     ['pupils/id-cards', 'ID cards', 'Print student identity cards', 'pupils.view'],
                     ['promotion', 'Promotion', 'Move classes up at the end of the year', 'promotion.manage'],
@@ -289,7 +289,6 @@ final class AppMenu
                     ['security', 'Roles', 'What each role can do', 'security.manage'],
                     ['security/matrix', 'Permission matrix', 'Every permission for every role', 'security.manage'],
                     ['security/settings', 'Sign-in rules', 'Passwords and 2-step sign-in', 'app.configure'],
-                    ['security/review', 'Access review', 'Check who has access to what', 'security.manage'],
                     ['audit', 'Audit log', 'Who did what, and when', 'audit.view'],
                 ],
             ],
@@ -298,18 +297,9 @@ final class AppMenu
                     ['setup', 'School details', 'Name, crest, address and contacts', 'app.configure'],
                     ['setup/years', 'Years & terms', 'Academic years and term dates', 'app.configure'],
                     ['setup/classes', 'Classes', 'Classes and class teachers', 'app.configure'],
-                    ['setup/wizard', 'Setup checklist', 'Steps to get the school ready', 'app.configure'],
-                    ['golive', 'Go-live checklist', 'Final checks before going live', 'golive.manage'],
                     ['setup/modules', 'Modules on/off', 'Switch apps on or off', 'modules.switch'],
                     ['setup/columns', 'List columns', 'Columns shown in lists', 'app.configure'],
                     ['setup/app', 'Phone app', 'Install the app on phones', 'app.configure'],
-                ],
-            ],
-            'Data protection' => [
-                '' => [
-                    ['setup/privacy', 'Data protection', 'Privacy notice and retention', 'app.configure'],
-                    ['setup/privacy/requests', 'Data requests', 'Requests to see or delete data', 'app.configure'],
-                    ['backups', 'Backups', 'Copies of the school records', 'backups.manage'],
                 ],
             ],
             'Governance & risk' => [

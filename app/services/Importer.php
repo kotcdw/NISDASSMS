@@ -18,8 +18,24 @@ final class Importer
                 'guardian2_name' => 'optional second parent', 'guardian2_phone' => '', 'guardian2_relationship' => '',
                 'special_needs' => 'optional — e.g. Visual, Hearing, Physical, Learning, Speech, Autism (empty = none)',
                 'special_needs_support' => 'optional — support the child needs',
+                'birth_cert_no' => 'optional — birth certificate number',
+                'ghana_card_no' => 'optional — learner Ghana Card, e.g. GHA-123456789-0',
             ],
-            'example' => ['Ama', '', 'Mensah', 'F', '21/03/2016', 'Basic 4', '', '08/09/2026', 'Akosua Mensah', '0244123456', 'Mother', '', 'Trader', 'Adenta, Accra', 'Kumasi', '', 'SDA', '', '', '', 'Kwame Mensah', '0201234567', 'Father', '', ''],
+            'example' => ['Ama', '', 'Mensah', 'F', '21/03/2016', 'Basic 4', '', '08/09/2026', 'Akosua Mensah', '0244123456', 'Mother', '', 'Trader', 'Adenta, Accra', 'Kumasi', '', 'SDA', '', '', '', 'Kwame Mensah', '0201234567', 'Father', '', '', '', ''],
+        ],
+        'applications' => [
+            'label' => 'Admission applicants',
+            'perm' => 'admission.manage',
+            'columns' => [
+                'first_name' => 'required', 'middle_name' => '', 'last_name' => 'required', 'gender' => 'required — M or F',
+                'date_of_birth' => 'required — e.g. 21/03/2016', 'birth_cert_no' => 'optional — birth certificate number',
+                'ghana_card_no' => 'optional — learner Ghana Card, e.g. GHA-123456789-0',
+                'class' => 'required — class or level applied for, e.g. Basic 4 or KG 1',
+                'guardian_name' => 'required', 'guardian_phone' => 'required — e.g. 0244123456', 'guardian_relationship' => 'optional — Mother, Father…',
+                'guardian_email' => '', 'guardian_occupation' => '', 'guardian_phone_alt' => '', 'address' => '', 'hometown' => '',
+                'denomination' => '', 'nationality' => 'optional — default Ghanaian', 'previous_school' => '', 'allergies' => '', 'medical_notes' => '',
+            ],
+            'example' => ['Ama', '', 'Mensah', 'F', '21/03/2016', '', '', 'Basic 4', 'Akosua Mensah', '0244123456', 'Mother', '', 'Trader', '', 'Adenta, Accra', 'Kumasi', 'SDA', 'Ghanaian', 'Little Angels School', '', ''],
         ],
         'balances' => [
             'label' => 'Opening fee balances (arrears brought forward)',
@@ -50,6 +66,20 @@ final class Importer
             'example' => ['', 'Esi Ofori', 'F', '0244000000', 'Class teacher', 'Teaching', 'Permanent', '01/09/2022', '2600', 'C012345678901', '', 'GHA-712345678-9', 'Diploma in Basic Education', 'PT/123456/2024', '31/08/2027', 'Bank', 'GCB', 'Kasoa', '1021234567890', '', 'esi.ofori@nisdas.edu.gh'],
         ],
     ];
+
+    /** Read and tidy a learner's birth-certificate and Ghana Card numbers from an import row. */
+    private static function identityNumbers(array $r): array
+    {
+        $birth = mb_substr(trim((string) ($r['birth_cert_no'] ?? '')), 0, 30) ?: null;
+        $card = strtoupper((string) preg_replace('/\s+/', '', (string) ($r['ghana_card_no'] ?? '')));
+        if ($card === '') {
+            return [$birth, null, null];
+        }
+        if (!preg_match('/^GHA-?(\d{9})-?(\d)$/', $card, $m)) {
+            return [$birth, null, 'Ghana Card no. "' . $card . '" is not in the form GHA-123456789-0'];
+        }
+        return [$birth, 'GHA-' . $m[1] . '-' . $m[2], null];
+    }
 
     /** "Visual impairment", "blind", "deaf", "dyslexia" … → Admission::SEN key; '' for none; null when not recognised. */
     public static function senKey(string $v): ?string
@@ -297,6 +327,11 @@ final class Importer
             $classes[mb_strtolower($c['name'])] = $c;
             $classes[mb_strtolower(str_replace(' ', '', $c['name']))] = $c;
         }
+        $levels = [];
+        foreach (db()->all('SELECT id, name, code FROM levels ORDER BY sort_order') as $lv) {
+            $levels[mb_strtolower($lv['name'])] = $lv;
+            $levels[mb_strtolower(str_replace(' ', '', $lv['name']))] = $lv;
+        }
         foreach ($rows as $r) {
             $e = [];
             $d = [];
@@ -316,6 +351,10 @@ final class Importer
                 $d['date_of_birth'] = SheetReader::date((string) ($r['date_of_birth'] ?? $r['dob'] ?? ''));
                 if (!$d['date_of_birth'] || $d['date_of_birth'] > date('Y-m-d') || $d['date_of_birth'] < date('Y-m-d', strtotime('-25 years'))) {
                     $e[] = 'date of birth missing or not a valid date';
+                }
+                [$d['birth_cert_no'], $d['ghana_card_no'], $idErr] = self::identityNumbers($r);
+                if ($idErr) {
+                    $e[] = $idErr;
                 }
                 $cls = mb_strtolower(trim((string) ($r['class'] ?? '')));
                 $c = $classes[$cls] ?? $classes[str_replace(' ', '', $cls)] ?? null;
@@ -365,6 +404,61 @@ final class Importer
                         }
                         $seen['adm:' . $d['admission_no']] = $r['_line'];
                     }
+                }
+            } elseif ($kind === 'applications') {
+                foreach (['first_name', 'last_name', 'guardian_name'] as $f) {
+                    $d[$f] = mb_substr((string) ($r[$f] ?? ''), 0, $f === 'guardian_name' ? 150 : 80);
+                    if ($d[$f] === '') {
+                        $e[] = str_replace('_', ' ', $f) . ' is missing';
+                    }
+                }
+                $d['middle_name'] = mb_substr((string) ($r['middle_name'] ?? ''), 0, 80) ?: null;
+                $g = strtolower(substr((string) ($r['gender'] ?? ''), 0, 1));
+                $d['gender'] = $g === 'm' ? 'male' : ($g === 'f' ? 'female' : null);
+                if (!$d['gender']) {
+                    $e[] = 'gender must be M or F';
+                }
+                $d['date_of_birth'] = SheetReader::date((string) ($r['date_of_birth'] ?? $r['dob'] ?? ''));
+                if (!$d['date_of_birth'] || $d['date_of_birth'] > date('Y-m-d') || $d['date_of_birth'] < date('Y-m-d', strtotime('-25 years'))) {
+                    $e[] = 'date of birth missing or not a valid date';
+                }
+                [$d['birth_cert_no'], $d['ghana_card_no'], $idErr] = self::identityNumbers($r);
+                if ($idErr) {
+                    $e[] = $idErr;
+                }
+                $clsRaw = trim((string) ($r['class'] ?? ''));
+                $key = mb_strtolower($clsRaw);
+                $c = $classes[$key] ?? $classes[str_replace(' ', '', $key)] ?? null;
+                $lvl = $c ? ['id' => $c['level_id'], 'name' => $c['level_name']] : ($levels[$key] ?? $levels[str_replace(' ', '', $key)] ?? null);
+                if (!$lvl) {
+                    $e[] = 'class / level "' . $clsRaw . '" not found in School setup';
+                }
+                $d['level_id'] = $lvl['id'] ?? null;
+                $d['class_name'] = $lvl['name'] ?? '';
+                $d['guardian_phone'] = SheetReader::phone((string) ($r['guardian_phone'] ?? ''));
+                if (!$d['guardian_phone']) {
+                    $e[] = 'guardian phone missing or not a Ghana mobile number';
+                }
+                $d['guardian_relationship'] = mb_substr((string) ($r['guardian_relationship'] ?? ''), 0, 40) ?: 'Parent';
+                $d['guardian_phone_alt'] = SheetReader::phone((string) ($r['guardian_phone_alt'] ?? '')) ?: null;
+                $em = (string) ($r['guardian_email'] ?? '');
+                $d['guardian_email'] = filter_var($em, FILTER_VALIDATE_EMAIL) ? strtolower($em) : null;
+                $d['guardian_occupation'] = mb_substr((string) ($r['guardian_occupation'] ?? ''), 0, 100) ?: null;
+                $d['guardian_address'] = mb_substr((string) ($r['address'] ?? ''), 0, 255) ?: null;
+                $d['hometown'] = mb_substr((string) ($r['hometown'] ?? ''), 0, 80) ?: null;
+                $d['denomination'] = mb_substr((string) ($r['denomination'] ?? ''), 0, 80) ?: null;
+                $d['nationality'] = mb_substr((string) ($r['nationality'] ?? ''), 0, 60) ?: 'Ghanaian';
+                $d['previous_school'] = mb_substr((string) ($r['previous_school'] ?? ''), 0, 150) ?: null;
+                $d['allergies'] = mb_substr((string) ($r['allergies'] ?? ''), 0, 255) ?: null;
+                $d['medical_notes'] = mb_substr((string) ($r['medical_notes'] ?? ''), 0, 2000) ?: null;
+                if (!$e) {
+                    $dupKey = mb_strtolower($d['first_name'] . '|' . $d['last_name'] . '|' . $d['date_of_birth']);
+                    if (isset($seen[$dupKey])) {
+                        $e[] = 'same applicant appears twice in the file (row ' . $seen[$dupKey] . ')';
+                    } elseif (db()->value("SELECT id FROM applications WHERE first_name = ? AND last_name = ? AND date_of_birth = ? AND academic_year_id = ? AND stage NOT IN ('rejected','withdrawn')", [$d['first_name'], $d['last_name'], $d['date_of_birth'], current_year()['id'] ?? 0])) {
+                        $e[] = 'already an applicant this year (same name and date of birth)';
+                    }
+                    $seen[$dupKey] = $r['_line'];
                 }
             } elseif ($kind === 'balances') {
                 $adm = strtoupper(trim((string) ($r['admission_no'] ?? '')));
@@ -438,6 +532,7 @@ final class Importer
                     $pid = $db->insert('pupils', [
                         'admission_no' => $adm, 'first_name' => $d['first_name'], 'middle_name' => $d['middle_name'], 'last_name' => $d['last_name'],
                         'gender' => $d['gender'], 'date_of_birth' => $d['date_of_birth'], 'admitted_on' => $d['admitted_on'],
+                        'birth_cert_no' => $d['birth_cert_no'], 'ghana_card_no' => $d['ghana_card_no'],
                         'address' => $d['address'], 'hometown' => $d['hometown'], 'house' => $d['house'], 'denomination' => $d['denomination'],
                         'allergies' => $d['allergies'], 'medical_notes' => $d['medical_notes'], 'previous_school' => $d['previous_school'],
                         'sen_category' => $d['sen_category'], 'sen_support' => $d['sen_support'],
@@ -455,6 +550,23 @@ final class Importer
                         $db->run('INSERT IGNORE INTO pupil_guardian (pupil_id, guardian_id, relationship, is_primary) VALUES (?, ?, ?, ?)', [$pid, $gid, $rel, $primary]);
                     }
                     $db->insert('enrolments', ['pupil_id' => $pid, 'class_id' => $d['class_id'], 'academic_year_id' => $year['id'], 'enrolled_on' => max($d['admitted_on'], $year['start_date'])]);
+                });
+            } elseif ($kind === 'applications') {
+                db()->transaction(function (Database $db) use ($d, $year) {
+                    $aid = $db->insert('applications', [
+                        'ref_no' => Admission::nextRef($db), 'academic_year_id' => $year['id'], 'level_id' => $d['level_id'],
+                        'first_name' => $d['first_name'], 'middle_name' => $d['middle_name'], 'last_name' => $d['last_name'],
+                        'gender' => $d['gender'], 'date_of_birth' => $d['date_of_birth'], 'nationality' => $d['nationality'],
+                        'birth_cert_no' => $d['birth_cert_no'], 'ghana_card_no' => $d['ghana_card_no'],
+                        'hometown' => $d['hometown'], 'denomination' => $d['denomination'], 'previous_school' => $d['previous_school'],
+                        'medical_notes' => $d['medical_notes'], 'allergies' => $d['allergies'],
+                        'guardian_name' => $d['guardian_name'], 'guardian_relationship' => $d['guardian_relationship'],
+                        'guardian_phone' => $d['guardian_phone'], 'guardian_phone_alt' => $d['guardian_phone_alt'],
+                        'guardian_email' => $d['guardian_email'], 'guardian_occupation' => $d['guardian_occupation'],
+                        'guardian_address' => $d['guardian_address'],
+                        'stage' => 'submitted', 'source' => 'walk_in', 'created_by' => Auth::id(),
+                    ]);
+                    $db->insert('application_stage_log', ['application_id' => $aid, 'to_stage' => 'submitted', 'note' => 'Imported from a student list', 'changed_by' => Auth::id()]);
                 });
             } elseif ($kind === 'balances') {
                 db()->transaction(function (Database $db) use ($d, $year) {

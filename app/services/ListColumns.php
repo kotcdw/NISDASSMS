@@ -10,8 +10,8 @@ final class ListColumns
     /** list key => [title, setting key, [column key => [label, shown by default]]] */
     public const LISTS = [
         'admission' => ['Admission list', 'cols_admission', [
-            'ref' => ['Ref', true], 'name' => ['Applicant', true], 'gender' => ['Gender', true], 'class' => ['Class', true],
-            'age' => ['Age', true], 'parent' => ['Parent / guardian', true], 'phone' => ['Phone', true],
+            'ref' => ['Ref', true], 'name' => ['Applicant', true], 'gender' => ['Gender', false], 'class' => ['Class', true],
+            'age' => ['Age', false], 'parent' => ['Parent / guardian', true], 'phone' => ['Phone', true],
             'source' => ['Source', false], 'stage' => ['Stage', true], 'received' => ['Received', true],
         ]],
         'crm' => ['Enquiries (CRM)', 'cols_crm', [

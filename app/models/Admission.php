@@ -116,6 +116,8 @@ final class Admission
             'last_name'             => 'required|max:80',
             'gender'                => 'required|in:male,female',
             'date_of_birth'         => 'required|date|past',
+            'birth_cert_no'         => 'max:30',
+            'ghana_card_no'         => 'max:20',
             'nationality'           => 'max:60',
             'hometown'              => 'max:80',
             'denomination'          => 'max:80',
@@ -149,7 +151,7 @@ final class Admission
     ];
 
     public const FIELDS = [
-        'level_id', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'nationality', 'hometown',
+        'level_id', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'birth_cert_no', 'ghana_card_no', 'nationality', 'hometown',
         'denomination', 'previous_school', 'medical_notes', 'allergies', 'sen_category', 'sen_support', 'guardian_name', 'guardian_relationship',
         'guardian_phone', 'guardian_phone_alt', 'guardian_email', 'guardian_occupation', 'guardian_address',
     ];

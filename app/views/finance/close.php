@@ -3,6 +3,7 @@ $failed = array_filter($checks, fn($c) => !$c[1]);
 $done = array_filter($checks, fn($c) => $c[1]);
 $mLabel = fn(string $m) => date('F Y', strtotime($m . '-01'));
 ?>
+<p class="crumb-back"><a href="<?= e(url('finance')) ?>">← Finance</a></p>
 <div class="page-head">
     <div><h1>Month-end</h1></div>
     <?php if ($closedUntil): ?><div class="actions"><?= badge('Closed to ' . fmt_date($closedUntil), 'good') ?></div><?php endif; ?>

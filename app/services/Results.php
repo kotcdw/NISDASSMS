@@ -38,6 +38,7 @@ final class Results
             $s['bands'] = $s['id'] ? self::bands((int) $s['id'], 'grade') : [];
             $s['level_bands'] = $s['id'] ? self::bands((int) $s['id'], 'level') : [];
             $s['show_levels'] = (int) ($s['show_levels'] ?? 0) && $s['level_bands'] ? 1 : 0;
+            $s['components'] = self::components((int) ($s['id'] ?? 0), (float) ($s['class_weight'] ?? 30), (float) ($s['exam_weight'] ?? 70));
             self::$schemes[$category] = $s;
         }
         return self::$schemes[$category];
@@ -100,6 +101,38 @@ final class Results
         return db()->all('SELECT * FROM grade_bands WHERE scheme_id = ? AND band_set = ? ORDER BY min_score DESC', [$schemeId, $set]);
     }
 
+    /** The weighted score parts for a scheme: Class Tests, Mid-term Exams, Project Work, Group Work, End-of-term Exam. */
+    public static function components(int $schemeId, float $cw = 30, float $ew = 70): array
+    {
+        if ($schemeId) {
+            try {
+                $rows = db()->all('SELECT component_key, label, weight, is_exam FROM grading_components WHERE scheme_id = ? ORDER BY sort_order, id', [$schemeId]);
+            } catch (PDOException $e) {
+                $rows = []; // migration 045 not applied yet
+            }
+            if ($rows) {
+                $out = [];
+                foreach ($rows as $r) {
+                    $out[$r['component_key']] = ['key' => $r['component_key'], 'label' => $r['label'], 'weight' => (float) $r['weight'], 'is_exam' => (int) $r['is_exam']];
+                }
+                return $out;
+            }
+        }
+        return self::defaultComponents($cw, $ew);
+    }
+
+    /** Fallback parts (and for schemes frozen before categories existed): all class weight on Class Tests, the rest on the exam. */
+    public static function defaultComponents(float $cw, float $ew): array
+    {
+        return [
+            'class_test' => ['key' => 'class_test', 'label' => 'Class Tests', 'weight' => $cw, 'is_exam' => 0],
+            'midterm'    => ['key' => 'midterm', 'label' => 'Mid-term Exams', 'weight' => 0.0, 'is_exam' => 0],
+            'project'    => ['key' => 'project', 'label' => 'Project Work', 'weight' => 0.0, 'is_exam' => 0],
+            'group'      => ['key' => 'group', 'label' => 'Group Work', 'weight' => 0.0, 'is_exam' => 0],
+            'exam'       => ['key' => 'exam', 'label' => 'End-of-term Exam', 'weight' => $ew, 'is_exam' => 1],
+        ];
+    }
+
     /** NaCCA proficiency level for a total (JHS: HP, P, AP, D, E). @return array{0:string,1:string} */
     public static function level(array $scheme, ?float $total): array
     {
@@ -158,11 +191,23 @@ final class Results
             return $sheet;
         }
         $scheme = self::scheme($category, $termId);
-        db()->transaction(function (Database $d) use ($termId, $cs, $scheme) {
+        $components = $scheme['components'] ?? self::defaultComponents((float) ($scheme['class_weight'] ?? 30), (float) ($scheme['exam_weight'] ?? 70));
+        db()->transaction(function (Database $d) use ($termId, $cs, $components) {
             $d->run('INSERT IGNORE INTO score_sheets (term_id, class_subject_id) VALUES (?, ?)', [$termId, $cs['id']]);
             if (!$d->value('SELECT COUNT(*) FROM assessments WHERE term_id = ? AND class_subject_id = ?', [$termId, $cs['id']])) {
-                $d->insert('assessments', ['term_id' => $termId, 'class_subject_id' => $cs['id'], 'kind' => 'class', 'title' => 'Class score', 'max_mark' => $scheme['class_weight'], 'sort_order' => 1, 'created_by' => Auth::id()]);
-                $d->insert('assessments', ['term_id' => $termId, 'class_subject_id' => $cs['id'], 'kind' => 'exam', 'title' => 'End of term exam', 'max_mark' => 100, 'sort_order' => 99, 'created_by' => Auth::id()]);
+                $order = 1;
+                $seeded = false;
+                foreach ($components as $comp) {
+                    if (!empty($comp['is_exam']) || (float) $comp['weight'] <= 0) {
+                        continue;
+                    }
+                    $d->insert('assessments', ['term_id' => $termId, 'class_subject_id' => $cs['id'], 'kind' => 'class', 'category' => $comp['key'], 'title' => $comp['label'], 'max_mark' => 100, 'sort_order' => $order++, 'created_by' => Auth::id()]);
+                    $seeded = true;
+                }
+                if (!$seeded) {
+                    $d->insert('assessments', ['term_id' => $termId, 'class_subject_id' => $cs['id'], 'kind' => 'class', 'category' => 'class_test', 'title' => 'Class Tests', 'max_mark' => 100, 'sort_order' => 1, 'created_by' => Auth::id()]);
+                }
+                $d->insert('assessments', ['term_id' => $termId, 'class_subject_id' => $cs['id'], 'kind' => 'exam', 'category' => 'exam', 'title' => 'End of term exam', 'max_mark' => 100, 'sort_order' => 99, 'created_by' => Auth::id()]);
             }
         });
         return db()->one('SELECT * FROM score_sheets WHERE term_id = ? AND class_subject_id = ?', [$termId, $cs['id']]);
@@ -176,16 +221,25 @@ final class Results
     public static function subjectScores(int $termId, int $csId, array $pupilIds, array $scheme): array
     {
         $comps = db()->all('SELECT * FROM assessments WHERE term_id = ? AND class_subject_id = ?', [$termId, $csId]);
-        $out = array_fill_keys($pupilIds, ['class' => null, 'exam' => null, 'total' => null, 'absent' => false]);
+        $out = array_fill_keys($pupilIds, ['class' => null, 'exam' => null, 'total' => null, 'absent' => false, 'parts' => []]);
         if (!$comps || !$pupilIds) {
             return $out;
         }
-        $max = ['class' => 0.0, 'exam' => 0.0];
-        $kindOf = [];
+        $components = $scheme['components'] ?? self::defaultComponents((float) ($scheme['class_weight'] ?? 30), (float) ($scheme['exam_weight'] ?? 70));
+        $examCats = array_keys(array_filter($components, fn($c) => !empty($c['is_exam'])));
+
+        // Which weighted part each item belongs to, and the achievable maximum per part.
+        $catMax = [];
+        $catOf = [];
         foreach ($comps as $c) {
-            $max[$c['kind']] += (float) $c['max_mark'];
-            $kindOf[$c['id']] = $c['kind'];
+            $cat = $c['category'] ?? '';
+            if (!isset($components[$cat])) {
+                $cat = ($c['kind'] === 'exam') ? ($examCats[0] ?? 'exam') : 'class_test';
+            }
+            $catOf[$c['id']] = $cat;
+            $catMax[$cat] = ($catMax[$cat] ?? 0) + (float) $c['max_mark'];
         }
+
         $sum = [];
         $examAbsent = [];
         $examMarked = [];
@@ -194,27 +248,43 @@ final class Results
             if ($s['score'] === null && !(int) $s['is_absent']) {
                 continue;
             }
-            $k = $kindOf[$s['assessment_id']];
-            if ($k === 'exam') {
+            $cat = $catOf[$s['assessment_id']] ?? 'class_test';
+            if (in_array($cat, $examCats, true)) {
                 if ((int) $s['is_absent']) {
                     $examAbsent[$s['pupil_id']] = true;
                 } else {
                     $examMarked[$s['pupil_id']] = true;
                 }
             }
-            $sum[$s['pupil_id']][$k] = ($sum[$s['pupil_id']][$k] ?? 0) + (float) $s['score']; // absent counts as 0
+            $sum[$s['pupil_id']][$cat] = ($sum[$s['pupil_id']][$cat] ?? 0) + (float) $s['score']; // absent counts as 0
         }
+
         foreach ($pupilIds as $pid) {
-            $cls = isset($sum[$pid]['class']) && $max['class'] > 0 ? $sum[$pid]['class'] / $max['class'] * (float) $scheme['class_weight'] : null;
-            $exm = isset($sum[$pid]['exam']) && $max['exam'] > 0 ? $sum[$pid]['exam'] / $max['exam'] * (float) $scheme['exam_weight'] : null;
+            $parts = [];
+            $cls = null;
+            $exm = null;
+            foreach ($components as $key => $comp) {
+                $cmax = $catMax[$key] ?? 0;
+                $raw = $sum[$pid][$key] ?? null;
+                $val = ($raw !== null && $cmax > 0) ? round($raw / $cmax * (float) $comp['weight'], 1) : null;
+                $parts[$key] = $val;
+                if ($val === null) {
+                    continue;
+                }
+                if (!empty($comp['is_exam'])) {
+                    $exm = ($exm ?? 0) + $val;
+                } else {
+                    $cls = ($cls ?? 0) + $val;
+                }
+            }
             $cls = $cls === null ? null : round($cls, 1);
             $exm = $exm === null ? null : round($exm, 1);
             if (!empty($examAbsent[$pid]) && empty($examMarked[$pid])) {
-                $out[$pid] = ['class' => $cls, 'exam' => null, 'total' => null, 'absent' => true];
+                $out[$pid] = ['class' => $cls, 'exam' => null, 'total' => null, 'absent' => true, 'parts' => $parts];
                 continue;
             }
-            // total from the rounded parts, so class + exam always add up to the printed total
-            $out[$pid] = ['class' => $cls, 'exam' => $exm, 'total' => ($cls === null && $exm === null) ? null : round(($cls ?? 0) + ($exm ?? 0), 1), 'absent' => false];
+            // total from the rounded parts, so the printed parts always add up to the total
+            $out[$pid] = ['class' => $cls, 'exam' => $exm, 'total' => ($cls === null && $exm === null) ? null : round(($cls ?? 0) + ($exm ?? 0), 1), 'absent' => false, 'parts' => $parts];
         }
         return $out;
     }

@@ -7,8 +7,13 @@ class ImportController extends Controller
     public function index(): void
     {
         $kinds = array_filter(Importer::KINDS, fn($k) => can($k['perm']));
+        $focus = (string) ($_GET['kind'] ?? '');
+        $focus = isset($kinds[$focus]) ? $focus : '';
+        if ($focus) {
+            $kinds = [$focus => $kinds[$focus]] + $kinds;
+        }
         $this->view('imports/index', [
-            'title' => 'Import from Excel or Word', 'kinds' => $kinds,
+            'title' => 'Import from Excel or Word', 'kinds' => $kinds, 'focus' => $focus,
             'history' => db()->all('SELECT b.*, u.name AS by_name FROM import_batches b LEFT JOIN users u ON u.id = b.created_by ORDER BY b.id DESC LIMIT 20'),
             'year' => current_year(),
         ]);

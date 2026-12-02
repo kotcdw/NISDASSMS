@@ -258,7 +258,6 @@ $school = school_name();
     <li><strong>Notice board:</strong> New notice → choose who sees it; tick "confirm read" for circulars, and "SMS alert" for important ones.</li>
     <li><strong>Receipts:</strong> only you can reverse a fee receipt or void a cash book entry — always with a reason (it is recorded in the audit log).</li>
     <li><strong>End of year:</strong> create next year in School setup, then Administration → Year-end promotion, class by class from JHS 3 down; then make the new year current.</li>
-    <li><strong>Go-live checklist</strong> (Administration) shows what is still missing before full use.</li>
 </ul>
 <?php endif; ?>
 
@@ -266,7 +265,7 @@ $school = school_name();
 <h2>Super Admin</h2>
 <ul>
     <li><strong>Users:</strong> add staff, choose their role, reset passwords, switch off staff who leave (they are signed out at once), reset someone's 2-step sign-in if they lose their phone.</li>
-    <li><strong>Roles &amp; security</strong> (least privilege): give each role only what the job needs. Edit a role or use the <em>Permission matrix</em>; create custom roles such as Deputy Head, Librarian or School Nurse; choose "own classes" so teachers see only their students; require 2-step sign-in, an automatic sign-out time, school hours or the school network per role. <em>Sign-in rules</em> sets password and session rules for everyone. Check the <em>Access review</em> each term.</li>
+    <li><strong>Roles &amp; security</strong> (least privilege): give each role only what the job needs. Edit a role or use the <em>Permission matrix</em>; create custom roles such as Deputy Head, Librarian or School Nurse; choose "own classes" so teachers see only their students; require 2-step sign-in, an automatic sign-out time, school hours or the school network per role. <em>Sign-in rules</em> sets password and session rules for everyone.</li>
     <li>Lost your own phone? On the school computer run <code>bin\reset-admin.php</code>: it resets the password and can switch off 2-step sign-in. Keep at least one other Super Admin or your recovery codes.</li>
     <li><strong>Backups:</strong> one is made every evening if the scheduled task runs. Download one each week and keep it off the computer. Practise a restore on a spare computer once a term.</li>
     <li><strong>Updates:</strong> copy the new files over the old ones, sign in, and click <em>Update database now</em> in the yellow banner.</li>

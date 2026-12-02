@@ -13,7 +13,11 @@ $cellVal = function (array $s = null): string {
     <div>
         <div class="breadcrumb"><a href="<?= e(url('exams', $q)) ?>">Exams</a> / <?= e($term['year_name'] . ' · ' . $term['name']) ?></div>
         <h1><?= e($cs['subject_name']) ?> — <?= e($cs['class_name']) ?> <?= badge($sl, $st) ?></h1>
-        <p class="muted">Teacher: <?= e($cs['teacher_name'] ?? 'class teacher') ?> · Class score <?= (int) $scheme['class_weight'] ?>% + exam <?= (int) $scheme['exam_weight'] ?>% · <?= e($scheme['name']) ?></p>
+        <p class="muted">Teacher: <?= e($cs['teacher_name'] ?? 'class teacher') ?> · <?php
+            $wparts = [];
+            foreach (($scheme['components'] ?? []) as $comp) { if ((float) $comp['weight'] > 0) { $wparts[] = e($comp['label']) . ' ' . (int) $comp['weight'] . '%'; } }
+            echo $wparts ? implode(' + ', $wparts) : 'Class ' . (int) $scheme['class_weight'] . '% + exam ' . (int) $scheme['exam_weight'] . '%';
+        ?> · <?= e($scheme['name']) ?></p>
     </div>
 </div>
 
@@ -24,7 +28,7 @@ $cellVal = function (array $s = null): string {
 <?php if (!$pupils): ?>
     <div class="alert alert-info">No students are enrolled in this class.</div>
 <?php else: ?>
-<form method="post" action="<?= e(url('exams/sheet/' . $cs['id'], $q)) ?>" id="score-form">
+<form method="post" action="<?= e(url('exams/sheet/' . $cs['id'], $q)) ?>" id="score-form" data-dirty-only>
     <?= csrf_field() ?>
     <div class="card" style="padding:0">
         <div class="table-wrap"><table class="score-table">
@@ -71,7 +75,8 @@ $cellVal = function (array $s = null): string {
             <?php foreach ($comps as $c): ?>
                 <form method="post" action="<?= e(url('exams/sheet/' . $cs['id'] . '/assessments/' . $c['id'], $q)) ?>" class="filters" style="margin-bottom:.5rem">
                     <?= csrf_field() ?>
-                    <?= badge($c['kind'] === 'exam' ? 'Exam' : 'Class', $c['kind'] === 'exam' ? 'info' : 'neutral') ?>
+                    <?php $cCat = $c['category'] ?? ($c['kind'] === 'exam' ? 'exam' : 'class_test'); $cLabel = ExamController::COMPONENTS[$cCat][0] ?? ($c['kind'] === 'exam' ? 'Exam' : 'Class'); ?>
+                    <?= badge($cLabel, $cCat === 'exam' ? 'info' : 'neutral') ?>
                     <input name="title" value="<?= e($c['title']) ?>" maxlength="80" style="max-width:200px" aria-label="Item name">
                     <input name="max_mark" type="number" step="0.5" min="1" max="1000" value="<?= e((float) $c['max_mark']) ?>" style="max-width:90px;min-width:0" aria-label="Maximum mark">
                     <button class="btn btn-sm" type="submit">Save</button>
@@ -80,7 +85,8 @@ $cellVal = function (array $s = null): string {
             <?php endforeach; ?>
             <form method="post" action="<?= e(url('exams/sheet/' . $cs['id'] . '/assessments', $q)) ?>" class="filters" style="margin-top:1rem">
                 <?= csrf_field() ?>
-                <select name="kind" aria-label="Type"><option value="class">Class item</option><option value="exam">Exam paper</option></select>
+                <?php $catOpts = $scheme['components'] ?? []; if (!$catOpts) { foreach (ExamController::COMPONENTS as $k => [$l, $so]) { $catOpts[$k] = ['key' => $k, 'label' => $l]; } } ?>
+                <select name="category" aria-label="Category"><?php foreach ($catOpts as $comp): ?><option value="<?= e($comp['key']) ?>"><?= e($comp['label']) ?></option><?php endforeach; ?></select>
                 <input name="title" placeholder="e.g. Class test 1" maxlength="80" required aria-label="New item name">
                 <input name="max_mark" type="number" step="0.5" min="1" max="1000" placeholder="Max" required style="max-width:90px;min-width:0" aria-label="Maximum">
                 <button class="btn btn-sm btn-primary" type="submit">Add item</button>

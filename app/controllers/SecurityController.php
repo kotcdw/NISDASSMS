@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 class SecurityController extends Controller
 {
-    public const TABS = ['security' => 'Roles', 'security/matrix' => 'Permission matrix', 'security/settings' => 'Sign-in rules', 'security/review' => 'Access review'];
+    public const TABS = ['security' => 'Roles', 'security/matrix' => 'Permission matrix', 'security/settings' => 'Sign-in rules'];
 
     private function ready(): void
     {
@@ -289,73 +289,5 @@ class SecurityController extends Controller
         audit('security_settings_changed', 'settings', null, $changed);
         flash('success', 'Sign-in rules saved.');
         redirect('security/settings');
-    }
-
-    // ------------------------------------------------------------------ access review
-
-    public function review(): void
-    {
-        $this->ready();
-        $roles = Auth::roleRows();
-        $users = db()->all("SELECT id, name, email, username, role, is_active, must_change_password, last_login_at, created_at, totp_enabled_at, locked_reason FROM users WHERE role NOT IN ('parent','pupil') ORDER BY role, name");
-        $highRoles = [];
-        foreach (Auth::grants() as $k => $perms) {
-            foreach ($perms as $p) {
-                if ((Permissions::all()[$p][3] ?? '') === 'high') {
-                    $highRoles[$k] = true;
-                }
-            }
-        }
-        $highRoles['super_admin'] = true;
-        $days = fn($u) => $u['last_login_at'] ? (int) floor((time() - strtotime($u['last_login_at'] . ' UTC')) / 86400) : null;
-        $findings = ['no2fa_required' => [], 'no2fa_high' => [], 'dormant' => [], 'never' => [], 'temp' => []];
-        foreach ($users as $u) {
-            if (!(int) $u['is_active']) {
-                continue;
-            }
-            $req = (int) ($roles[$u['role']]['require_2fa'] ?? 0);
-            if ($req && !$u['totp_enabled_at']) {
-                $findings['no2fa_required'][] = $u;
-            } elseif (!$u['totp_enabled_at'] && isset($highRoles[$u['role']])) {
-                $findings['no2fa_high'][] = $u;
-            }
-            $d = $days($u);
-            if ($d === null) {
-                $findings['never'][] = $u;
-            } elseif ($d >= 60) {
-                $findings['dormant'][] = $u + ['days' => $d];
-            }
-            if ((int) $u['must_change_password']) {
-                $findings['temp'][] = $u;
-            }
-        }
-        $warnings = [];
-        foreach (Auth::grants() as $k => $perms) {
-            foreach (Permissions::warnings($perms) as $w) {
-                $warnings[] = [$roles[$k]['name'] ?? $k, $w];
-            }
-        }
-        if (isset($_GET['export'])) {
-            $this->exportUsers($users, $roles);
-        }
-        $events = db()->all(
-            "SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
-             WHERE a.action IN ('role_created','role_updated','role_deleted','role_reset','role_permissions_changed','security_settings_changed','login_refused','access_denied',
-                                '2fa_enabled','2fa_disabled','2fa_reset_by_admin','login_2fa_failed','step_up_failed','sessions_revoked_by_admin','account_dormant_disabled','user_updated','login_new_device')
-             ORDER BY a.id DESC LIMIT 60"
-        );
-        $this->view('security/review', ['title' => 'Access review', 'roles' => $roles, 'users' => $users, 'findings' => $findings, 'warnings' => $warnings, 'events' => $events, 'highRoles' => $highRoles]);
-    }
-
-    private function exportUsers(array $users, array $roles): void
-    {
-        $out = csv_start('access-review-' . date('Y-m-d') . '.csv', ['Name', 'Sign-in', 'Role', 'Active', '2-step sign-in', 'Last sign-in (UTC)', 'Temporary password', 'Permissions']);
-        foreach ($users as $u) {
-            $perms = $u['role'] === 'super_admin' ? 'ALL' : implode('; ', Auth::grants()[$u['role']] ?? []);
-            csv_row($out, [$u['name'], $u['email'] ?: $u['username'], $roles[$u['role']]['name'] ?? $u['role'], (int) $u['is_active'] ? 'Yes' : 'No',
-                $u['totp_enabled_at'] ? 'On' : 'Off', $u['last_login_at'] ?? 'Never', (int) $u['must_change_password'] ? 'Yes' : 'No', $perms]);
-        }
-        audit('access_review_exported', 'users', null, ['rows' => count($users)]);
-        csv_end($out);
     }
 }

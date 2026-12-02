@@ -100,6 +100,60 @@ class PupilDocsController extends Controller
         ], 'layouts/print');
     }
 
+    /** GES-style admission register: the year's roll with admission, identity and guardian details. */
+    public function admissionRegister(): void
+    {
+        $years = db()->all('SELECT id, name, start_date, end_date FROM academic_years ORDER BY start_date DESC');
+        $yearId = (int) ($_GET['year'] ?? 0) ?: (int) (current_year()['id'] ?? 0);
+        $year = null;
+        foreach ($years as $y) {
+            if ((int) $y['id'] === $yearId) {
+                $year = $y;
+                break;
+            }
+        }
+        $year = $year ?? ($years[0] ?? null);
+        if (!$year) {
+            flash('error', 'Create an academic year first.');
+            redirect('setup/years');
+        }
+
+        $classId = (int) ($_GET['class'] ?? 0);
+        if ($classId && !Auth::classInScope($classId)) {
+            $this->denied();
+        }
+        $classes = array_values(array_filter(db()->all(
+            'SELECT c.id, c.name FROM classes c JOIN levels l ON l.id = c.level_id WHERE c.is_active = 1 ORDER BY l.sort_order, c.name'
+        ), fn($c) => Auth::classInScope((int) $c['id'])));
+
+        [$scopeSql, $scopeP] = Auth::scopeSql('c.id');
+        $showAll = (string) ($_GET['all'] ?? '') === '1';
+        $sql = "SELECT p.id, p.admission_no, p.first_name, p.middle_name, p.last_name, p.gender, p.date_of_birth,
+                       p.birth_cert_no, p.ghana_card_no, p.previous_school, p.status, p.left_on, p.admitted_on,
+                       c.name AS class_name, e.enrolled_on,
+                       (SELECT g.name FROM pupil_guardian pg JOIN guardians g ON g.id = pg.guardian_id WHERE pg.pupil_id = p.id ORDER BY pg.is_primary DESC LIMIT 1) AS guardian_name,
+                       (SELECT g.phone FROM pupil_guardian pg JOIN guardians g ON g.id = pg.guardian_id WHERE pg.pupil_id = p.id ORDER BY pg.is_primary DESC LIMIT 1) AS guardian_phone
+                FROM enrolments e JOIN pupils p ON p.id = e.pupil_id JOIN classes c ON c.id = e.class_id
+                WHERE e.academic_year_id = ? AND p.deleted_at IS NULL AND $scopeSql";
+        $params = array_merge([(int) $year['id']], $scopeP);
+        if (!$showAll) {
+            $sql .= " AND p.status = 'active' AND e.status = 'active'";
+        }
+        if ($classId) {
+            $sql .= ' AND c.id = ?';
+            $params[] = $classId;
+        }
+        $sql .= ' ORDER BY c.name, p.last_name, p.first_name, p.middle_name';
+        $pupils = db()->all($sql, $params);
+        $boys = count(array_filter($pupils, fn($p) => $p['gender'] === 'male'));
+        $this->view('pupils/admission_register', [
+            'title' => 'Admission register — ' . $year['name'],
+            'year' => $year, 'years' => $years, 'classes' => $classes, 'pupils' => $pupils,
+            'classId' => $classId, 'showAll' => $showAll, 'boys' => $boys,
+            'scoped' => Auth::classScope() !== null,
+        ], 'layouts/print');
+    }
+
     private function pupils(?int $classId): array
     {
         $yid = current_year()['id'] ?? 0;

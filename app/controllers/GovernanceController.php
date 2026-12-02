@@ -15,9 +15,7 @@ class GovernanceController extends Controller
     public function index(): void
     {
         $this->view('governance/index', [
-            'title' => 'Governance & risk', 's' => Governance::summary(current_term()),
-            'meetings' => db()->all('SELECT * FROM board_meetings WHERE meeting_date >= CURDATE() ORDER BY meeting_date LIMIT 4'),
-            'policies' => db()->all("SELECT * FROM school_policies WHERE status = 'active' AND next_review <= CURDATE() + INTERVAL " . Governance::REVIEW_DUE_DAYS . ' DAY ORDER BY next_review LIMIT 8'),
+            'title' => 'Governance & risk',
             'risks' => db()->all("SELECT * FROM risks WHERE status = 'open' ORDER BY likelihood * impact DESC, review_date LIMIT 8"),
         ]);
     }

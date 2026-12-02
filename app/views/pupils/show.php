@@ -54,6 +54,8 @@ $canFiles = can('pupils.sensitive') && class_exists('Documents') && Documents::c
             <dl class="details">
                 <dt>Gender</dt><dd><?= e(ucfirst($pupil['gender'])) ?></dd>
                 <dt>Date of birth</dt><dd><?= e(fmt_date($pupil['date_of_birth'])) ?> (<?= e(age_from($pupil['date_of_birth'])) ?>)</dd>
+                <dt>Birth certificate no.</dt><dd><?= e($pupil['birth_cert_no'] ?? '') ?: '—' ?></dd>
+                <dt>Ghana Card no.</dt><dd><?= e($pupil['ghana_card_no'] ?? '') ?: '—' ?></dd>
                 <dt>Nationality</dt><dd><?= e($pupil['nationality']) ?></dd>
                 <dt>Hometown</dt><dd><?= e($pupil['hometown']) ?></dd>
                 <dt>Denomination</dt><dd><?= e($pupil['denomination']) ?></dd>
@@ -201,6 +203,16 @@ $canFiles = can('pupils.sensitive') && class_exists('Documents') && Documents::c
                 <button class="btn btn-primary btn-sm" type="submit">Update status</button>
             </form>
         </div>
+        <?php if (in_array(Auth::role(), ['super_admin', 'administrator', 'head_teacher'], true)): ?>
+        <div class="card" id="delete">
+            <h2>Delete student</h2>
+            <p class="muted">Permanently removes this student record. This is only allowed for a record with no exam, attendance or fee history (for example one added by mistake) — otherwise withdraw or transfer the student instead, which keeps the records.</p>
+            <form method="post" action="<?= e(url('pupils/' . $pupil['id'] . '/delete')) ?>" data-confirm="Permanently delete <?= e(full_name($pupil)) ?>'s record? This cannot be undone.">
+                <?= csrf_field() ?>
+                <button class="btn btn-danger btn-sm" type="submit">Delete student record</button>
+            </form>
+        </div>
+        <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>

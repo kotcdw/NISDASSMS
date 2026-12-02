@@ -1,4 +1,3 @@
-<?php if ($staffView && !$hasAvailability): ?><div class="alert alert-info">You do not offer any appointment times yet. <a href="<?= e(url('appointments/availability')) ?>">Add the times parents may book</a>.</div><?php endif; ?>
 <div class="xgrid-box" data-xgrid="appointments" data-xgrid-file="appointments">
 <div class="page-head">
     <div><h1>Appointments</h1></div>

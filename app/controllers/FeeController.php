@@ -706,6 +706,15 @@ class FeeController extends Controller
         redirect('fees/settings');
     }
 
+    /** "Test connection" button (Profile → App settings → Fee settings). */
+    public function paymentTest(): void
+    {
+        $r = PaymentGateway::testConnection();
+        audit('payment_connection_tested', 'settings', null, ['ok' => $r['ok'], 'gateway' => PaymentGateway::active()]);
+        flash($r['ok'] ? 'success' : 'error', $r['message']);
+        redirect('fees/settings');
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** Statement data for one pupil (also used by the parent pay page). */

@@ -4,8 +4,9 @@ declare(strict_types=1);
 class PupilController extends Controller
 {
     private const EDITABLE = [
-        'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'house', 'denomination', 'nationality',
-        'hometown', 'address', 'allergies', 'medical_notes', 'previous_school', 'sen_category', 'sen_support',
+        'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'birth_cert_no', 'ghana_card_no',
+        'house', 'denomination', 'nationality', 'hometown', 'address', 'allergies', 'medical_notes', 'previous_school',
+        'sen_category', 'sen_support',
     ];
 
     private const GRID_LIMIT = 5000;
@@ -51,8 +52,29 @@ class PupilController extends Controller
         $pupils = db()->all($sql . ' ORDER BY l.sort_order, c.name, p.last_name, p.first_name LIMIT ' . self::GRID_LIMIT, $p);
         $pager = ['total' => count($pupils)];
 
+        // Summary for the year, using the same class scope but ignoring the list filters.
+        $scopeBase = " FROM pupils p
+            LEFT JOIN enrolments e ON e.pupil_id = p.id AND e.academic_year_id = ?
+            LEFT JOIN classes c ON c.id = e.class_id
+            WHERE p.deleted_at IS NULL AND $scopeSql";
+        $scopeP = array_merge([$yid], $scopeP);
+        $statusCounts = array_map('intval', array_column(db()->all("SELECT p.status, COUNT(DISTINCT p.id) AS n $scopeBase GROUP BY p.status", $scopeP), 'n', 'status'));
+        $term = current_term();
+        $summary = [
+            'total'   => array_sum($statusCounts),
+            'active'  => (int) ($statusCounts['active'] ?? 0),
+            'boys'    => (int) db()->value("SELECT COUNT(DISTINCT p.id) $scopeBase AND p.gender = 'male'", $scopeP),
+            'girls'   => (int) db()->value("SELECT COUNT(DISTINCT p.id) $scopeBase AND p.gender = 'female'", $scopeP),
+            'classes' => (int) db()->value("SELECT COUNT(DISTINCT c.id) $scopeBase AND c.id IS NOT NULL", $scopeP),
+            'new'     => $term ? (int) db()->value("SELECT COUNT(DISTINCT p.id) $scopeBase AND p.admitted_on >= ?", array_merge($scopeP, [(string) $term['start_date']])) : 0,
+        ];
+        $yearName = (string) (current_year()['name'] ?? '');
+
         $this->view('pupils/index', [
             'title' => 'Students', 'pupils' => $pupils, 'pager' => $pager,
+            'summary' => $summary, 'statusCounts' => $statusCounts, 'yearName' => $yearName,
+            'filtered' => $classId > 0 || $category !== '' || $q !== '',
+            'narrowed' => $classId > 0 || $category !== '' || $q !== '' || !in_array($status, ['active', 'all'], true) || ($status === 'active' && $summary['total'] > 0),
             'classes' => array_values(array_filter(db()->all('SELECT c.id, c.name FROM classes c JOIN levels l ON l.id = c.level_id WHERE c.is_active = 1 ORDER BY l.sort_order, c.name'), fn($c) => Auth::classInScope((int) $c['id']))),
             'scoped' => Auth::classScope() !== null,
             'classId' => $classId, 'category' => $category, 'status' => $status, 'q' => $q,
@@ -173,6 +195,8 @@ class PupilController extends Controller
             'last_name'     => 'required|max:80',
             'gender'        => 'required|in:male,female',
             'date_of_birth' => 'required|date|past',
+            'birth_cert_no' => 'max:30',
+            'ghana_card_no' => 'max:20',
             'house'         => 'max:40',
             'denomination'  => 'max:80',
             'nationality'   => 'max:60',
@@ -310,6 +334,43 @@ class PupilController extends Controller
         audit('pupil_status', 'pupils', $id, ['from' => $pupil['status'], 'to' => $status]);
         flash('success', 'Status changed to ' . $status . '.');
         redirect('pupils/' . $id);
+    }
+
+    /**
+     * Delete a student record. Restricted to administrators / head teacher, and only
+     * when the student has NO exam, attendance or fee history — otherwise the record is
+     * archived (withdrawn / transferred), never deleted, to protect the school's records.
+     */
+    public function destroy(int $id): void
+    {
+        $pupil = $this->find($id);
+        if (!in_array(Auth::role(), ['super_admin', 'administrator', 'head_teacher'], true)) {
+            http_response_code(403);
+            $this->view('errors/403', ['title' => 'Access denied']);
+            return;
+        }
+        $history = (int) db()->value(
+            'SELECT (SELECT COUNT(*) FROM assessment_scores WHERE pupil_id = ?)
+                  + (SELECT COUNT(*) FROM attendance_records WHERE pupil_id = ?)
+                  + (SELECT COUNT(*) FROM invoices WHERE pupil_id = ?)
+                  + (SELECT COUNT(*) FROM payments WHERE pupil_id = ?)',
+            [$id, $id, $id, $id]
+        );
+        if ($history > 0) {
+            flash('error', 'This student has exam, attendance or fee records, so the record cannot be deleted (this protects the school\'s history). Withdraw or transfer the student instead.');
+            redirect('pupils/' . $id);
+        }
+        try {
+            db()->transaction(function (Database $d) use ($id) {
+                $d->run('DELETE FROM pupils WHERE id = ?', [$id]); // linked rows cascade via foreign keys
+            });
+        } catch (\Throwable $e) {
+            flash('error', 'This student is linked to other records and cannot be deleted. Withdraw or transfer them instead.');
+            redirect('pupils/' . $id);
+        }
+        audit('pupil_deleted', 'pupils', $id, ['name' => full_name($pupil), 'admission_no' => $pupil['admission_no'] ?? '']);
+        flash('success', 'Student record deleted.');
+        redirect('pupils');
     }
 
     private function find(int $id): array

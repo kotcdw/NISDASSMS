@@ -92,6 +92,19 @@
         });
     });
 
+    // Concurrent-safe saving: a form marked data-dirty-only submits ONLY the fields whose value
+    // changed since the page loaded, so two people editing different cells of the same sheet or
+    // remarks form don't overwrite each other. With JS off it posts the whole form as before.
+    document.querySelectorAll('form[data-dirty-only]').forEach(function (form) {
+        var fields = form.querySelectorAll('[name^="s["], [name^="r["]');
+        fields.forEach(function (f) { f.dataset.orig = f.value; });
+        form.addEventListener('submit', function () {
+            fields.forEach(function (f) {
+                if (!f.disabled && f.value === f.dataset.orig) { f.disabled = true; }
+            });
+        });
+    });
+
     document.querySelectorAll('[data-print]').forEach(function (b) {
         b.addEventListener('click', function () { window.print(); });
     });
@@ -945,14 +958,7 @@ document.querySelectorAll('select[data-asset-cat]').forEach(function (s) {
 
 // Grading setup: class % + exam % always make 100; the bar shows the split; "+ Add a row" reveals a spare row; × clears a row.
 (function () {
-    document.querySelectorAll('[data-weights]').forEach(function (box) {
-        var c = box.querySelector('[name="class_weight"]'), x = box.querySelector('[name="exam_weight"]');
-        var bc = box.querySelector('[data-bar-class]'), bx = box.querySelector('[data-bar-exam]');
-        var draw = function () { var v = Math.max(0, Math.min(100, parseInt(c.value || '0', 10))); bc.style.width = v + '%'; bx.style.width = (100 - v) + '%'; bc.textContent = v + '%'; bx.textContent = (100 - v) + '%'; };
-        c.addEventListener('input', function () { var v = parseInt(c.value || '0', 10); if (v >= 0 && v <= 100) x.value = 100 - v; draw(); });
-        x.addEventListener('input', function () { var v = parseInt(x.value || '0', 10); if (v >= 0 && v <= 100) c.value = 100 - v; draw(); });
-        draw();
-    });
+    // Score weighting is now the five-part live total handled at the end of this file.
     document.addEventListener('click', function (ev) {
         var add = ev.target.closest('[data-band-add]');
         if (add) {
@@ -1021,4 +1027,242 @@ document.querySelectorAll('select[data-asset-cat]').forEach(function (s) {
                 .then(function (j) { if (j && j.status && j.status !== 'waiting') location.reload(); }).catch(function () {});
         }, 6000);
     }
+})();
+
+/* Grading setup: live total of the five score-weight inputs (must reach 100%). */
+(function () {
+    function wire(sumEl) {
+        var scope = sumEl.closest('form') || document;
+        var inputs = scope.querySelectorAll('[data-gs-w]');
+        function recalc() {
+            var t = 0;
+            inputs.forEach(function (i) { t += parseInt(i.value, 10) || 0; });
+            sumEl.textContent = t + '%';
+            sumEl.style.color = t === 100 ? '' : '#b42318';
+        }
+        inputs.forEach(function (i) { i.addEventListener('input', recalc); });
+        recalc();
+    }
+    document.querySelectorAll('[data-gs-sum]').forEach(wire);
+})();
+
+/* Admission list: show the right empty-state message for filters applied on the server or in the browser. */
+(function () {
+    document.querySelectorAll('.adm-list').forEach(function (box) {
+        var search = box.querySelector('[data-xg-search]'), empty = box.querySelector('[data-xg-empty]');
+        if (!search || !empty) return;
+        var plain = empty.querySelector('[data-adm-empty-default]'), filtered = empty.querySelector('[data-adm-empty-filtered]');
+        var serverFiltered = empty.getAttribute('data-server-filtered') === '1';
+        function sync() {
+            var on = serverFiltered || search.value.trim() !== '';
+            if (plain) plain.hidden = on;
+            if (filtered) filtered.hidden = !on;
+        }
+        search.addEventListener('input', sync);
+        sync();
+    });
+})();
+
+/* Permission screens: find a permission by name or description without touching the checkboxes. */
+(function () {
+    function wordsOf(input) { return input.value.toLowerCase().trim().split(/\s+/).filter(Boolean); }
+    document.querySelectorAll('[data-perm-search]').forEach(function (input) {
+        var form = input.closest('form');
+        if (!form) return;
+        var mode = input.getAttribute('data-perm-search');
+        function run() {
+            var words = wordsOf(input);
+            if (mode === 'matrix') {
+                form.querySelectorAll('.ptab-panel').forEach(function (panel) {
+                    var rows = Array.prototype.slice.call(panel.querySelectorAll('table.matrix tbody tr'));
+                    rows.forEach(function (tr) {
+                        if (tr.classList.contains('sec-group')) return;
+                        tr.hidden = !words.every(function (w) { return tr.textContent.toLowerCase().indexOf(w) !== -1; });
+                    });
+                    for (var i = 0; i < rows.length; i++) {
+                        if (!rows[i].classList.contains('sec-group')) continue;
+                        var any = false;
+                        for (var j = i + 1; j < rows.length && !rows[j].classList.contains('sec-group'); j++) {
+                            if (!rows[j].hidden) any = true;
+                        }
+                        rows[i].hidden = !any;
+                    }
+                    var shown = panel.querySelectorAll('table.matrix tbody tr:not([hidden]):not(.sec-group)').length;
+                    var empty = panel.querySelector('.sec-empty');
+                    if (empty) empty.hidden = !words.length || shown > 0;
+                });
+            } else {
+                form.querySelectorAll('.perm-card').forEach(function (card) {
+                    var any = false;
+                    card.querySelectorAll('.perm-item').forEach(function (item) {
+                        var ok = words.every(function (w) { return item.textContent.toLowerCase().indexOf(w) !== -1; });
+                        item.hidden = !ok;
+                        if (ok) any = true;
+                    });
+                    var empty = card.querySelector('.perm-empty');
+                    if (empty) empty.hidden = !words.length || any;
+                });
+            }
+        }
+        input.addEventListener('input', run);
+        run();
+    });
+})();
+/* Admission pipeline board — drag a card between stage columns to move the applicant. */
+(function () {
+    var board = document.querySelector('.adm-board');
+    if (!board || !('draggable' in document.createElement('div'))) return;
+    var base = board.getAttribute('data-move-base') || '';
+    var csrf = board.getAttribute('data-csrf') || '';
+    var dragId = null, dragFrom = null;
+    board.addEventListener('dragstart', function (e) {
+        var card = e.target.closest('.adm-card');
+        if (!card) return;
+        dragId = card.getAttribute('data-id');
+        dragFrom = card.getAttribute('data-stage');
+        card.classList.add('is-dragging');
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (x) {} }
+    });
+    board.addEventListener('dragend', function () {
+        board.querySelectorAll('.is-dragging').forEach(function (c) { c.classList.remove('is-dragging'); });
+        board.querySelectorAll('.adm-col.is-over').forEach(function (c) { c.classList.remove('is-over'); });
+        dragId = null;
+    });
+    board.addEventListener('dragover', function (e) {
+        if (!dragId) return;
+        var col = e.target.closest('.adm-col');
+        if (!col) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        board.querySelectorAll('.adm-col.is-over').forEach(function (c) { if (c !== col) c.classList.remove('is-over'); });
+        col.classList.add('is-over');
+    });
+    board.addEventListener('drop', function (e) {
+        var col = e.target.closest('.adm-col');
+        if (!col || !dragId) return;
+        e.preventDefault();
+        var to = col.getAttribute('data-stage');
+        col.classList.remove('is-over');
+        var id = dragId;
+        dragId = null;
+        if (!to || to === dragFrom) return;
+        var body = new URLSearchParams();
+        body.set('_token', csrf);
+        body.set('stage', to);
+        body.set('return', 'board');
+        fetch(base + '/' + id + '/stage', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+            .then(function () { location.reload(); }, function () { location.reload(); });
+    });
+})();
+
+/* Multi-step application wizard: each <fieldset> in a form[data-wizard] is a page. */
+(function () {
+    var forms = Array.prototype.slice.call(document.querySelectorAll('form[data-wizard]'));
+    forms.forEach(function (form) {
+        var steps = Array.prototype.slice.call(form.children).filter(function (el) { return el.tagName === 'FIELDSET'; });
+        if (steps.length < 2) return;
+        var current = 0;
+
+        // Progress indicator
+        var prog = document.createElement('div');
+        prog.className = 'wiz-prog';
+        steps.forEach(function (fs, i) {
+            var legend = fs.querySelector('legend');
+            var label = legend ? legend.firstChild && legend.firstChild.textContent.trim() : '';
+            if (!label) label = 'Step ' + (i + 1);
+            var step = document.createElement('div');
+            step.className = 'wiz-prog-step';
+            var no = document.createElement('span');
+            no.className = 'wiz-prog-no';
+            no.textContent = String(i + 1);
+            var lab = document.createElement('span');
+            lab.className = 'wiz-prog-label';
+            lab.textContent = label;
+            step.appendChild(no);
+            step.appendChild(lab);
+            step.addEventListener('click', function () { if (i < current) show(i); });
+            prog.appendChild(step);
+        });
+        form.insertBefore(prog, steps[0]);
+
+        // Navigation bar (Back / Next / Submit)
+        var nav = document.createElement('div');
+        nav.className = 'wiz-nav';
+        var back = document.createElement('button');
+        back.type = 'button'; back.className = 'btn btn-ghost wiz-back'; back.textContent = 'Back';
+        var next = document.createElement('button');
+        next.type = 'button'; next.className = 'btn btn-primary wiz-next'; next.textContent = 'Next';
+        nav.appendChild(back);
+        nav.appendChild(next);
+        var submitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
+        if (submitBtn) nav.appendChild(submitBtn); // move the real submit into the nav
+        form.appendChild(nav);
+
+        back.addEventListener('click', function () { show(current - 1); });
+        next.addEventListener('click', function () { if (validateStep(current)) show(current + 1); });
+
+        function validateStep(i) {
+            var fields = Array.prototype.slice.call(steps[i].querySelectorAll('input, select, textarea'));
+            for (var j = 0; j < fields.length; j++) {
+                if (fields[j].willValidate && !fields[j].checkValidity()) {
+                    if (fields[j].reportValidity) fields[j].reportValidity();
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function show(i) {
+            if (i < 0 || i >= steps.length) return;
+            current = i;
+            var last = i === steps.length - 1;
+            steps.forEach(function (fs, k) { fs.hidden = (k !== i); });
+            Array.prototype.slice.call(prog.children).forEach(function (d, k) {
+                d.classList.toggle('is-active', k === i);
+                d.classList.toggle('is-done', k < i);
+            });
+            back.style.display = i === 0 ? 'none' : '';
+            next.style.display = last ? 'none' : '';
+            if (submitBtn) submitBtn.style.display = last ? '' : 'none';
+            if (prog.scrollIntoView) prog.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            var first = steps[i].querySelector('input:not([type=hidden]):not([type=file]), select, textarea');
+            if (first) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+        }
+
+        // Open on the first step with a server-side error, else the first step
+        var startAt = 0;
+        for (var s = 0; s < steps.length; s++) { if (steps[s].querySelector('.field-error')) { startAt = s; break; } }
+        show(startAt);
+    });
+})();
+
+/* In-app sign-in drawer (right-side panel) — replaces the separate login page. */
+(function () {
+    var drawer = document.getElementById('signin');
+    if (!drawer) return;
+    var overlay = document.querySelector('[data-signin-overlay]');
+    function focusEmail(delay) {
+        var f = drawer.querySelector('input[name="email"]');
+        if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, delay || 80);
+    }
+    function open() {
+        drawer.classList.add('is-open');
+        if (overlay) overlay.classList.add('is-open');
+        document.body.classList.add('signin-locked');
+        focusEmail(90);
+    }
+    function close() {
+        drawer.classList.remove('is-open');
+        if (overlay) overlay.classList.remove('is-open');
+        document.body.classList.remove('signin-locked');
+    }
+    Array.prototype.slice.call(document.querySelectorAll('[data-signin]')).forEach(function (a) {
+        a.addEventListener('click', function (e) { e.preventDefault(); open(); });
+    });
+    Array.prototype.slice.call(document.querySelectorAll('[data-signin-close]')).forEach(function (b) {
+        b.addEventListener('click', close);
+    });
+    if (overlay) overlay.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawer.classList.contains('is-open')) close(); });
+    if (drawer.classList.contains('is-open')) focusEmail(140); // opened by the server (e.g. after a failed sign-in)
 })();

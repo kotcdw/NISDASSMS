@@ -1,5 +1,5 @@
 <?php
-/* Payroll: the Payroll engine (prepare a month) and the log of every payroll. Expects $runs, $staffCount, $monthly. */
+/* Payroll: prepare a month + the log of every payroll. Expects $runs, $staffCount, $monthly. */
 $mg = can('payroll.manage');
 $configure = can('app.configure');
 $done = array_column($runs, 'period');
@@ -12,24 +12,21 @@ $sel = date('Y-m');
 $last = $runs[0] ?? null;
 ?>
 <?php require __DIR__ . '/_tabs.php'; ?>
-<section class="card pr-engine">
-    <div class="page-head pr-engine-head">
-        <h1>Payroll engine</h1>
-        <?php if ($configure): ?><button type="button" class="btn btn-ghost" data-help="rates-box" aria-expanded="false">Tax &amp; SSNIT rates</button><?php endif; ?>
+<div class="page-head">
+    <div><h1>Payroll</h1></div>
+    <?php if ($configure): ?><div class="actions"><button type="button" class="btn btn-ghost" data-help="rates-box" aria-expanded="false">Tax &amp; SSNIT rates</button></div><?php endif; ?>
+</div>
+
+<?php if ($mg): ?>
+<form method="post" action="<?= e(url('payroll/runs')) ?>" class="pr-prepare">
+    <?= csrf_field() ?>
+    <div class="pr-prepare-field">
+        <label class="pr-prepare-label" for="pr-period">Prepare payroll for</label>
+        <select id="pr-period" name="period" aria-label="Month"><?php foreach ($months as $p => $l): ?><option value="<?= e($p) ?>"<?= selected($p, $sel) ?>><?= e($l) ?></option><?php endforeach; ?></select>
     </div>
-    <?php if ($mg): ?>
-    <form method="post" action="<?= e(url('payroll/runs')) ?>" class="pr-run">
-        <?= csrf_field() ?>
-        <label class="pr-month"><span class="sr-only">Month</span><select name="period" aria-label="Month"><?php foreach ($months as $p => $l): ?><option value="<?= e($p) ?>"<?= selected($p, $sel) ?>><?= e($l) ?></option><?php endforeach; ?></select></label>
-        <button class="btn btn-primary pr-go" type="submit">Prepare payroll</button>
-    </form>
-    <?php endif; ?>
-    <div class="pr-stats">
-        <div><span>Active staff</span><strong><?= (int) $staffCount ?></strong></div>
-        <div><span>Monthly basic salaries</span><strong><?= e(Fees::money($monthly)) ?></strong></div>
-        <div><span>Last payroll</span><strong><?= $last ? e(Payroll::periodLabel($last['period'])) : '—' ?></strong><?php if ($last): [$ls, $lt] = Payroll::STATUS[$last['status']]; ?><?= badge($ls, $lt) ?><?php endif; ?></div>
-    </div>
-</section>
+    <button class="btn btn-primary" type="submit">Prepare payroll</button>
+</form>
+<?php endif; ?>
 
 <?php if ($configure): ?>
 <form id="rates-box"<?= Payroll::bandsNeedCheck() ? '' : ' hidden' ?> method="post" action="<?= e(url('payroll/settings')) ?>" class="card form pr-rates">
@@ -46,7 +43,7 @@ $last = $runs[0] ?? null;
 
 <div class="xgrid-box" data-xgrid="payrolls" data-xgrid-file="payrolls">
 <div class="page-head">
-    <div><h1>Payrolls log</h1></div>
+    <div><h2>Payrolls log</h2></div>
     <div class="actions"><?= export_grid_menu() ?></div>
 </div>
 <div class="xg-scroll"><table class="xgrid">

@@ -22,7 +22,6 @@
             <label style="margin:0">Type<select name="p[new<?= $i ?>][kind]"><?php foreach (Timetable::KINDS as $kk => $kl): ?><option value="<?= $kk ?>"><?= e($kl) ?></option><?php endforeach; ?></select></label>
         </div>
         <?php endfor; ?>
-        <p class="hint" style="margin:0 0 .6rem">Leave the second line empty if you are adding only one row.</p>
         <div class="gate-actions"><button class="btn btn-primary" type="submit">Save</button><button type="button" class="btn btn-ghost" data-help="new-period">Cancel</button></div>
     </div>
     <div class="card" style="padding:0">

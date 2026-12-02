@@ -15,6 +15,9 @@ foreach ($rows as $r) {
     <table class="rc-info">
         <tr><th>Name</th><td colspan="3"><strong><?= e(trim($p['first_name'] . ' ' . ($p['middle_name'] ?? '') . ' ' . $p['last_name'])) ?></strong></td><th>Admission no.</th><td><?= e($p['admission_no']) ?></td></tr>
         <tr><th>Date of birth</th><td><?= e(fmt_date($p['date_of_birth'])) ?></td><th>Gender</th><td><?= e(ucfirst((string) $p['gender'])) ?></td><th>Nationality</th><td><?= e($p['nationality'] ?? '') ?></td></tr>
+        <?php if (!empty($p['birth_cert_no']) || !empty($p['ghana_card_no'])): ?>
+        <tr><th>Birth cert. no.</th><td><?= e($p['birth_cert_no'] ?? '') ?: '—' ?></td><th>Ghana Card no.</th><td colspan="3"><?= e($p['ghana_card_no'] ?? '') ?: '—' ?></td></tr>
+        <?php endif; ?>
         <tr><th>Hometown</th><td><?= e($p['hometown'] ?? '') ?></td><th>Denomination</th><td><?= e($p['denomination'] ?? '') ?></td><th>House</th><td><?= e($p['house'] ?? '') ?></td></tr>
         <tr><th>Admitted</th><td><?= e(fmt_date($p['admitted_on'])) ?></td><th>Previous school</th><td><?= e($p['previous_school'] ?? '') ?></td><th>Status</th><td><?= e(ucfirst((string) $p['status'])) ?><?= $p['left_on'] ? ' (' . e(fmt_date($p['left_on'])) . ')' : '' ?></td></tr>
         <?php if ($sens && ($p['sen_category'] || $p['allergies'] || $health)): ?>

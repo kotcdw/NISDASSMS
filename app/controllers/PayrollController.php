@@ -107,7 +107,6 @@ class PayrollController extends Controller
             redirect('payroll');
         }
         if ($existing = db()->value('SELECT id FROM payroll_runs WHERE period = ?', [$period])) {
-            flash('info', 'The payroll for ' . Payroll::periodLabel($period) . ' already exists.');
             redirect('payroll/runs/' . $existing);
         }
         if (!db()->value('SELECT 1 FROM staff WHERE is_active = 1 LIMIT 1')) {

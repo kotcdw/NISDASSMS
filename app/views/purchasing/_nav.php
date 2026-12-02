@@ -15,6 +15,7 @@ if (can('finance.view')) {
 } elseif ($pnSee) {
     $pnTabs['purchasing/received'] = 'Goods received';
 }
+echo '<p class="crumb-back"><a href="' . e(url('finance')) . '">← Finance</a></p>';
 if (count($pnTabs) + count($pnMore) > 1) {
     echo seg_nav($pnTabs, $pnMore, $pnR, 'Purchasing');
 }

@@ -1,3 +1,4 @@
+<p class="crumb-back"><a href="<?= e(url('finance')) ?>">← Finance</a></p>
 <div class="page-head"><div><h1>Finance reports</h1></div></div>
 <div class="report-menu">
     <?php foreach (FinanceReportController::TABS as $k => $label): ?>

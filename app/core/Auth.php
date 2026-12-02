@@ -80,7 +80,6 @@ final class Auth
         'quiz.take'        => ['pupil'],
         'promotion.manage' => ['administrator', 'head_teacher'],
         // Sprint 8
-        'golive.manage'    => ['administrator', 'head_teacher'],
         'backups.manage'   => ['administrator'],
         'imports.manage'   => ['administrator', 'admissions_officer', 'bursar'],
         // Sprint 9: payroll (Bursar prepares and pays, Head approves), library, transport, health, BECE

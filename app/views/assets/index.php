@@ -2,6 +2,7 @@
 $tabs = [];
 foreach (['current' => 'In use & under repair', 'gone' => 'Disposed / lost', 'all' => 'Everything'] as $k => $l) { $tabs[$k] = [$l, url('fixed-assets', array_filter(['show' => $k, 'category' => $cat]))]; }
 ?>
+<p class="crumb-back"><a href="<?= e(url('finance')) ?>">← Finance</a></p>
 <div class="xgrid-box" data-xgrid="assets" data-xgrid-file="fixed-assets">
 <div class="page-head">
     <div><h1>Fixed assets</h1></div>

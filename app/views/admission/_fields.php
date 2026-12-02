@@ -32,6 +32,10 @@ $v = fn(string $k, $d = '') => old($k, $app[$k] ?? $d);
         <label>Previous school <input name="previous_school" maxlength="150" value="<?= e($v('previous_school')) ?>"></label>
     </div>
     <div class="grid-2">
+        <label>Birth certificate no. <input name="birth_cert_no" maxlength="30" placeholder="As written on the certificate" value="<?= e($v('birth_cert_no')) ?>"><?= field_error('birth_cert_no') ?></label>
+        <label>Ghana Card no. (learner) <input name="ghana_card_no" maxlength="20" placeholder="GHA-000000000-0" value="<?= e($v('ghana_card_no')) ?>"><?= field_error('ghana_card_no') ?></label>
+    </div>
+    <div class="grid-2">
         <label>Allergies <input name="allergies" maxlength="255" placeholder="None" value="<?= e($v('allergies')) ?>"></label>
         <label>Medical notes <input name="medical_notes" maxlength="500" placeholder="Conditions the school should know about" value="<?= e($v('medical_notes')) ?>"></label>
     </div>

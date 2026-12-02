@@ -21,7 +21,7 @@ $weekOptions = function (int $sel) use ($weeks): string {
 <div class="page-head">
     <div><div class="breadcrumb"><a href="<?= e(url('curriculum', ['term' => $term['id']])) ?>">Scheme of work</a> /</div>
     <h1><?= e($cs['class_name'] . ' · ' . $cs['subject_name']) ?></h1>
-    <p class="muted"><?= e($term['year_name'] . ' · ' . $term['name']) ?> · <?= (int) $weeks ?> weeks<?= $week ? ' · now in week ' . (int) $week : '' ?> · teacher: <?= e($cs['teacher_name'] ?? '—') ?></p></div>
+    </div>
     <div class="actions"><a class="btn btn-ghost" href="<?= e(url('curriculum/scheme/' . $cs['id'] . '/print', ['term' => $term['id']])) ?>" target="_blank" rel="noopener">Print</a></div>
 </div>
 

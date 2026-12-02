@@ -18,6 +18,11 @@
             <label class="required">Date of birth <input type="date" name="date_of_birth" required value="<?= e($v('date_of_birth')) ?>"><?= field_error('date_of_birth') ?></label>
             <label>House <input name="house" value="<?= e($v('house')) ?>"></label>
         </div>
+        <div class="field-grid">
+            <label>Birth certificate no. <input name="birth_cert_no" maxlength="30" value="<?= e($v('birth_cert_no')) ?>"><?= field_error('birth_cert_no') ?></label>
+            <label>Ghana Card no. <input name="ghana_card_no" maxlength="20" placeholder="GHA-000000000-0" value="<?= e($v('ghana_card_no')) ?>"><?= field_error('ghana_card_no') ?></label>
+        </div>
+        <p class="section-note">The identity numbers are optional but appear on the GES admission register and BECE entry.</p>
     </section>
 
     <section class="form-section" aria-labelledby="fs-bg">

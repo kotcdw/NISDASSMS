@@ -6,7 +6,6 @@ $next = Admission::TRANSITIONS[$app['stage']] ?? [];
     <div>
         <div class="breadcrumb"><a href="<?= e(url('admission')) ?>">Admission</a> / <?= e($app['year_name']) ?></div>
         <h1><?= e(full_name($app)) ?> <?= Admission::badge($app['stage']) ?></h1>
-        <p class="muted"><?= e($app['ref_no']) ?> · applying for <strong><?= e($app['level_name']) ?></strong> · <?= $app['source'] === 'online' ? 'online application' : 'walk-in, recorded by ' . e($app['created_by_name'] ?? '—') ?> · <?= e(fmt_date($app['created_at'], 'd M Y H:i')) ?></p>
     </div>
     <div class="actions">
         <?php if ($app['pupil_id']): ?><a class="btn btn-good" href="<?= e(url('pupils/' . $app['pupil_id'])) ?>">Open student record</a><?php endif; ?>
@@ -35,6 +34,8 @@ $next = Admission::TRANSITIONS[$app['stage']] ?? [];
                 <dt>Full name</dt><dd><?= e(full_name($app)) ?></dd>
                 <dt>Gender</dt><dd><?= e(ucfirst($app['gender'])) ?></dd>
                 <dt>Date of birth</dt><dd><?= e(fmt_date($app['date_of_birth'])) ?> (<?= e(age_from($app['date_of_birth'])) ?>)</dd>
+                <?php if (!empty($app['birth_cert_no'])): ?><dt>Birth certificate no.</dt><dd><?= e($app['birth_cert_no']) ?></dd><?php endif; ?>
+                <?php if (!empty($app['ghana_card_no'])): ?><dt>Ghana Card no.</dt><dd><?= e($app['ghana_card_no']) ?></dd><?php endif; ?>
                 <dt>Nationality</dt><dd><?= e($app['nationality']) ?></dd>
                 <dt>Hometown</dt><dd><?= e($app['hometown']) ?></dd>
                 <dt>Denomination</dt><dd><?= e($app['denomination']) ?></dd>

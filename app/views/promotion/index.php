@@ -2,7 +2,7 @@
     <div><h1>Year-end promotion</h1></div>
 </div>
 <?php if (!$from): ?><div class="alert alert-warning">Set the current academic year in School setup first.</div>
-<?php elseif (!$to): ?><div class="alert alert-warning">Create next academic year (and its terms) in <a href="<?= e(url('setup/years')) ?>">School setup → Academic years</a> before promoting students. Keep <?= e($from['name']) ?> as the current year until promotion is finished.</div>
+<?php elseif (!$to): ?><div class="alert alert-warning">Create next academic year in <a href="<?= e(url('setup/years')) ?>">School setup → Academic years</a> before promoting students.</div>
 <?php else: ?>
 <form method="get" action="<?= e(url('promotion')) ?>" class="filters" data-autosubmit>
     <label>From<input value="<?= e($from['name']) ?> (current)" disabled></label>

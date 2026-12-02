@@ -49,14 +49,14 @@ $toggle = fn(string $name, bool $on, string $title, string $hint, string $id = '
             <?= csrf_field() ?>
             <div class="gs-grid">
                 <fieldset class="gs-block" data-weights>
-                    <legend>Score weighting</legend>
-                    <div class="gs-weights">
-                        <label>Class score<span class="gs-pct"><input type="number" name="class_weight" min="0" max="100" value="<?= (int) $s['class_weight'] ?>"><span>%</span></span></label>
-                        <label>Exam<span class="gs-pct"><input type="number" name="exam_weight" min="0" max="100" value="<?= (int) $s['exam_weight'] ?>"><span>%</span></span></label>
+                    <legend>Score weighting <span class="muted" style="font-weight:400">— the five parts must add up to 100%</span></legend>
+                    <div class="gs-weights gs-weights-parts" data-gs-group>
+                        <?php foreach (ExamController::COMPONENTS as $ck => [$clabel, $csort]): $cwt = (int) (float) ($s['components'][$ck]['weight'] ?? 0); ?>
+                        <label><?= e($clabel) ?><span class="gs-pct"><input type="number" class="gs-w" data-gs-w name="w[<?= e($ck) ?>]" min="0" max="100" step="1" value="<?= $cwt ?>"><span>%</span></span></label>
+                        <?php endforeach; ?>
                         <label>Pass mark<span class="gs-pct"><input type="number" name="pass_mark" min="0" max="100" step="0.5" value="<?= e((float) $s['pass_mark']) ?>"><span>/100</span></span></label>
                     </div>
-                    <div class="gs-bar" aria-hidden="true"><span class="gs-bar-c" data-bar-class></span><span class="gs-bar-x" data-bar-exam></span></div>
-                    <p class="gs-legend muted"><span class="dot dot-c"></span>Class score <span class="dot dot-x"></span>Exam · always adds up to 100%</p>
+                    <p class="gs-legend muted">Class Tests, Mid-term Exams, Project Work and Group Work are the continuous assessment; the End-of-term Exam is the final paper. Together they must total <strong>100%</strong>. Current total: <strong class="gs-sum" data-gs-sum>—</strong></p>
                 </fieldset>
                 <fieldset class="gs-block">
                     <legend>On the report card</legend>

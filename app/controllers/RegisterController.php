@@ -164,22 +164,23 @@ class RegisterController extends Controller
     {
         $all = can('movement.view');
         [$from, $to, $period] = $this->range('movements', 0);
-        $sql = 'SELECT m.*, u.name, u.role FROM staff_movements m JOIN users u ON u.id = m.user_id WHERE DATE(m.out_at) BETWEEN ? AND ?';
+        $sql = 'SELECT m.*, u.name, u.role FROM staff_movements m JOIN users u ON u.id = m.user_id WHERE DATE(COALESCE(m.out_at, m.requested_at)) BETWEEN ? AND ?';
         $p = [$from, $to];
         if (!$all) {
             $sql .= ' AND m.user_id = ?';
             $p[] = Auth::id();
         }
-        $rows = db()->all($sql . ' ORDER BY m.out_at DESC LIMIT 500', $p);
-        $mine = db()->one('SELECT * FROM staff_movements WHERE user_id = ? AND back_at IS NULL AND DATE(out_at) = CURDATE() ORDER BY id DESC LIMIT 1', [Auth::id()]);
-        $this->view('registers/movements', ['title' => 'Staff movement book', 'rows' => $rows, 'from' => $from, 'to' => $to, 'period' => $period, 'all' => $all, 'mine' => $mine,
+        $rows = db()->all($sql . ' ORDER BY COALESCE(m.out_at, m.requested_at) DESC LIMIT 500', $p);
+        $mine = db()->one("SELECT * FROM staff_movements WHERE user_id = ? AND status IN ('pending','approved') AND back_at IS NULL AND DATE(COALESCE(out_at, requested_at)) = CURDATE() ORDER BY id DESC LIMIT 1", [Auth::id()]);
+        $pending = $all ? db()->all("SELECT m.*, u.name, u.role FROM staff_movements m JOIN users u ON u.id = m.user_id WHERE m.status = 'pending' ORDER BY m.requested_at DESC LIMIT 100") : [];
+        $this->view('registers/movements', ['title' => 'Staff movement book', 'rows' => $rows, 'from' => $from, 'to' => $to, 'period' => $period, 'all' => $all, 'mine' => $mine, 'pending' => $pending,
             'outNow' => $all ? Registers::outNow() : []]);
     }
 
     public function goOut(): void
     {
-        if (db()->value('SELECT 1 FROM staff_movements WHERE user_id = ? AND back_at IS NULL AND DATE(out_at) = CURDATE()', [Auth::id()])) {
-            flash('error', 'You are already recorded as out. Mark that you are back first.');
+        if (db()->value("SELECT 1 FROM staff_movements WHERE user_id = ? AND status IN ('pending','approved') AND back_at IS NULL AND DATE(COALESCE(out_at, requested_at)) = CURDATE()", [Auth::id()])) {
+            flash('error', 'You already have a movement request today that is waiting for approval or still open. Mark that you are back first.');
             redirect('movements');
         }
         $dest = mb_substr(trim((string) ($_POST['destination'] ?? '')), 0, 150);
@@ -195,12 +196,13 @@ class RegisterController extends Controller
             redirect('movements');
         }
         $id = db()->insert('staff_movements', [
-            'user_id' => Auth::id(), 'purpose' => $purpose, 'destination' => $dest,
+            'user_id' => Auth::id(), 'status' => 'pending', 'purpose' => $purpose, 'destination' => $dest,
             'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 255) ?: null,
-            'out_at' => date('Y-m-d H:i:s'), 'expected_back' => $back !== '' ? date('Y-m-d') . ' ' . $back . ':00' : null,
+            'requested_at' => date('Y-m-d H:i:s'), 'out_at' => null,
+            'expected_back' => $back !== '' ? date('Y-m-d') . ' ' . $back . ':00' : null,
         ]);
-        audit('staff_out', 'staff_movements', $id);
-        flash('success', 'Recorded: you left at ' . date('H:i') . '. Press "I am back" when you return.');
+        audit('staff_move_requested', 'staff_movements', $id);
+        flash('success', 'Request sent to the Head Teacher for approval. You can go out once it is approved.');
         redirect('movements');
     }
 
@@ -210,9 +212,39 @@ class RegisterController extends Controller
         if ((int) $m['user_id'] !== (int) Auth::id() && !can('movement.view')) {
             $this->forbidden();
         }
-        if (!$m['back_at']) {
+        if (!$m['back_at'] && $m['status'] === 'approved' && $m['out_at']) {
             db()->update('staff_movements', ['back_at' => date('Y-m-d H:i:s')], 'id = ?', [$id]);
             flash('success', 'Back at ' . date('H:i') . '.');
+        }
+        back('movements');
+    }
+
+    /** Head Teacher approves a pending movement request; the staff member may then go out. */
+    public function approveMovement(int $id): void
+    {
+        if (!can('movement.view')) {
+            $this->forbidden();
+        }
+        $m = db()->one('SELECT * FROM staff_movements WHERE id = ?', [$id]) ?? $this->notFound();
+        if ($m['status'] === 'pending') {
+            db()->update('staff_movements', ['status' => 'approved', 'decided_by' => Auth::id(), 'decided_at' => date('Y-m-d H:i:s'), 'out_at' => date('Y-m-d H:i:s')], 'id = ?', [$id]);
+            audit('staff_move_approved', 'staff_movements', $id);
+            flash('success', 'Approved — the staff member may now go out.');
+        }
+        back('movements');
+    }
+
+    /** Head Teacher declines a pending movement request, with an optional reason. */
+    public function declineMovement(int $id): void
+    {
+        if (!can('movement.view')) {
+            $this->forbidden();
+        }
+        $m = db()->one('SELECT * FROM staff_movements WHERE id = ?', [$id]) ?? $this->notFound();
+        if ($m['status'] === 'pending') {
+            db()->update('staff_movements', ['status' => 'declined', 'decided_by' => Auth::id(), 'decided_at' => date('Y-m-d H:i:s'), 'decline_note' => mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 255) ?: null], 'id = ?', [$id]);
+            audit('staff_move_declined', 'staff_movements', $id);
+            flash('success', 'Movement request declined.');
         }
         back('movements');
     }

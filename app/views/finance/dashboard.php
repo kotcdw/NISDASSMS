@@ -16,6 +16,7 @@ $chanTotal = array_sum(array_column($d['channels'], 'amt')) ?: 1;
 $chanColor = ['momo' => '#0f8b8d', 'cash' => '#3fbfb8', 'bank' => '#1b2f86', 'online' => '#7c5cc4', 'cheque' => '#c48a2c', 'credit' => '#9aa3b5'];
 $today = new DateTimeImmutable('today');
 ?>
+<p class="crumb-back"><a href="<?= e(url('finance')) ?>">← Finance</a></p>
 <div class="page-head fd-head">
     <div><h1 class="fee-title">Finance dashboard</h1>
         <div class="fd-filters">

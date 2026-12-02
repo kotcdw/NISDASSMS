@@ -12,6 +12,22 @@ class AdmissionController extends Controller
         $q = trim((string) ($_GET['q'] ?? ''));
 
         $counts = array_column(db()->all('SELECT stage, COUNT(*) AS n FROM applications WHERE academic_year_id = ? GROUP BY stage', [$yid]), 'n', 'stage');
+        $counts = array_map('intval', $counts);
+        $summary = [
+            'total'     => array_sum($counts),
+            'review'    => (int) ($counts['submitted'] ?? 0) + (int) ($counts['screening'] ?? 0) + (int) ($counts['interview'] ?? 0),
+            'offers'    => (int) ($counts['offered'] ?? 0) + (int) ($counts['accepted'] ?? 0),
+            'enrolled'  => (int) ($counts['enrolled'] ?? 0),
+            'new'       => (int) db()->value('SELECT COUNT(*) FROM applications WHERE academic_year_id = ? AND created_at >= ?', [$yid, gmdate('Y-m-d', time() - 7 * 86400) . ' 00:00:00']),
+        ];
+        $levelCounts = array_map('intval', array_column(db()->all('SELECT level_id, COUNT(*) AS n FROM applications WHERE academic_year_id = ? GROUP BY level_id', [$yid]), 'n', 'level_id'));
+        $yearName = '';
+        foreach ($years as $y) {
+            if ((int) $y['id'] === $yid) {
+                $yearName = (string) $y['name'];
+                break;
+            }
+        }
 
         $sql = 'SELECT a.*, l.name AS level_name FROM applications a JOIN levels l ON l.id = a.level_id WHERE a.academic_year_id = ?';
         $p = [$yid];
@@ -32,6 +48,8 @@ class AdmissionController extends Controller
 
         $this->view('admission/index', [
             'title' => 'Admission', 'apps' => $apps, 'pager' => $pager, 'counts' => $counts,
+            'summary' => $summary, 'levelCounts' => $levelCounts, 'yearName' => $yearName,
+            'filtered' => $stage !== '' || $level > 0 || $q !== '',
             'years' => $years, 'yid' => $yid, 'stage' => $stage, 'level' => $level, 'q' => $q,
             'levels' => db()->all('SELECT id, name FROM levels ORDER BY sort_order'),
         ]);
@@ -207,6 +225,7 @@ class AdmissionController extends Controller
             $pupilId = $d->insert('pupils', [
                 'admission_no' => $admNo, 'first_name' => $app['first_name'], 'middle_name' => $app['middle_name'],
                 'last_name' => $app['last_name'], 'gender' => $app['gender'], 'date_of_birth' => $app['date_of_birth'],
+                'birth_cert_no' => $app['birth_cert_no'] ?? null, 'ghana_card_no' => $app['ghana_card_no'] ?? null,
                 'nationality' => $app['nationality'], 'hometown' => $app['hometown'], 'denomination' => $app['denomination'],
                 'previous_school' => $app['previous_school'], 'medical_notes' => $app['medical_notes'], 'allergies' => $app['allergies'],
                 'sen_category' => $app['sen_category'] ?? null, 'sen_support' => $app['sen_support'] ?? null,

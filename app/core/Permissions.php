@@ -24,7 +24,6 @@ final class Permissions
             'backups.manage'   => ['Backups', 'Make, download and restore full backups (all records).', 'high'],
             'audit.view'       => ['Audit log', 'Read the audit log of who did what.', 'medium'],
             'imports.manage'   => ['Import from Excel', 'Open Import from Excel (each import also needs its own permission).', 'medium'],
-            'golive.manage'    => ['Go-live checklist', 'Tick the go-live confirmations and trial run.', 'medium'],
             'promotion.manage' => ['Year-end promotion', 'Promote or repeat whole classes at year end.', 'high'],
             'logins.manage'    => ['Parent & student logins', 'Create and reset parent and student sign-ins.', 'high'],
         ],
