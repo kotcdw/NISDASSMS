@@ -2218,3 +2218,41 @@ a.pr-card-link:hover { transform: translateY(-3px); box-shadow: var(--shadow-md)
 @media (max-width: 640px) { .pr-cards { grid-template-columns: 1fr; } .pr-prepare { flex-direction: column; align-items: stretch; } .pr-prepare select, .pr-prepare .btn { width: 100%; } }
 /* Page nav row (area tabs) aligned with the card title/content below it, across all modules */
 .area-tabs { padding-left: 18px; }
+
+/* Rebuilt dashboard — KPI tiles + charts by area */
+.dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.3rem; }
+.dash-head h1 { margin: 0; }
+.dash-sub { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
+.dash-tools { display: flex; gap: .6rem; align-items: center; }
+.dash-term select { height: 38px; border-radius: 9px; border: 1px solid var(--line-strong); padding: 0 .7rem; background: #fff; }
+.dash-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: .65rem; margin-bottom: 1.6rem; }
+.dash-kpi { display: flex; flex-direction: column; gap: .12rem; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: 11px; padding: .65rem .8rem; text-decoration: none; color: inherit; box-shadow: var(--shadow-sm); transition: transform .14s, box-shadow .14s; }
+a.dash-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); text-decoration: none; }
+.dash-kpi[data-area="academics"] { border-left-color: var(--brand); }
+.dash-kpi[data-area="finance"] { border-left-color: var(--leaf); }
+.dash-kpi[data-area="staff"] { border-left-color: var(--accent); }
+.dash-kpi[data-area="operations"] { border-left-color: var(--gold); }
+.dk-label { font-size: .66rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.dk-val { font-size: 1.45rem; font-weight: 800; color: var(--brand-dark); font-variant-numeric: tabular-nums; line-height: 1.12; letter-spacing: -.01em; }
+.dk-sub { font-size: .7rem; color: var(--muted); line-height: 1.25; }
+.dk-trend { font-size: .68rem; font-weight: 700; margin-top: .05rem; }
+.dk-trend.good { color: var(--good); }
+.dk-trend.bad { color: var(--bad); }
+.dk-trend.flat { color: var(--muted); }
+.dash-section { margin-bottom: 1.8rem; }
+.dash-section-head { font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 0 0 .8rem; padding-bottom: .45rem; border-bottom: 1px solid var(--line); }
+.dash-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.dash-chart { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem .9rem; box-shadow: var(--shadow-sm); min-width: 0; }
+.dash-chart.is-wide { grid-column: 1 / -1; }
+.dash-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; margin-bottom: .7rem; }
+.dash-chart-head h3 { margin: 0; font-size: .9rem; color: var(--brand-dark); }
+.dash-chart-link { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.dash-chart-link:hover { color: var(--brand); }
+.dash-chart-body { min-height: 60px; }
+.dash-chart-body svg { max-width: 100%; height: auto; }
+.dash-chart-empty { padding: 1.2rem 0; text-align: center; font-size: .86rem; }
+.dash-foot { margin-top: 1.5rem; font-size: .8rem; }
+@media (max-width: 640px) { .dash-kpis { grid-template-columns: 1fr 1fr; } .dk-val { font-size: 1.2rem; } }
+
+/* Pinned Dashboard / Analytics links at top of the sidebar */
+.gnav-pinned { padding: .4rem .5rem; margin-bottom: .2rem; border-bottom: 1px solid rgba(255,255,255,.08); }

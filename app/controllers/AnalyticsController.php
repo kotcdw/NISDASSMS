@@ -19,16 +19,23 @@ class AnalyticsController extends Controller
     /** Printable School reports (and their CSV), linked from the foot of the Analytic Dashboard. */
     public function index(): void
     {
-        $vars = $this->build((string) ($_GET['tab'] ?? 'enrolment'), isset($_GET['term']) ? (int) $_GET['term'] : null);
+        if (!isset($_GET['tab'])) {
+            $this->view('analytics/index', ['title' => 'Analytics']);
+            return;
+        }
+        $vars = $this->build((string) $_GET['tab'], isset($_GET['term']) ? (int) $_GET['term'] : null);
         if (isset($_GET['export'])) {
             $this->csv($vars['tab'], $vars['term'], $vars['d']);
         }
-        if ($vars['term']) {
+        if (!$vars['term']) {
+            flash('warning', 'Create an academic year and terms first.');
+            redirect('analytics');
+        }
+        if (isset($_GET['print'])) {
             $this->view('analytics/print', $vars + ['title' => 'School reports — ' . self::TABS[$vars['tab']][0]], 'layouts/print');
             return;
         }
-        flash('warning', 'Create an academic year and terms first.');
-        redirect('dashboard');
+        $this->view('analytics/report', $vars + ['title' => self::TABS[$vars['tab']][0] . ' · Analytics']);
     }
 
     /** Data for one tab and term (the term defaults to the current one): [tab, terms, term, d]. */

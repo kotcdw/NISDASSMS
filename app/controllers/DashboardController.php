@@ -17,12 +17,56 @@ class DashboardController extends Controller
     /** The Analytic Dashboard: one page for every staff role, cards chosen by permission and Modules on/off. */
     public function index(): void
     {
+        $this->overview(); // rebuilt KPI + charts dashboard
+    }
+
+    /** Rebuilt operational dashboard: accurate KPI tiles + charts, grouped by area. Preview route. */
+    public function overview(): void
+    {
         [$terms, $term] = $this->term();
-        Attention::items(true); // the Dashboard always shows fresh top-bar alerts
-        $growthOk = (bool) Analytics::growthCards();
-        $tab = $this->tab();
-        $this->view('dashboard/analytics', ['title' => $tab === 'growth' ? 'School growth' : 'Analytics', 'terms' => $terms, 'term' => $term, 'tab' => $tab, 'growthOk' => $growthOk,
-            'cards' => Analytics::render($term, $tab), 'asOf' => date('H:i')]);
+        Attention::items(true);
+        $kpis = [];
+        $charts = [];
+        foreach (Widgets::allowed() as $key => $w) {
+            [$title, $area, $kind] = $w;
+            if (($w[4] ?? false) !== true) {
+                continue; // dashboard shows the school-wide default widgets, not personal ones
+            }
+            $wide = (bool) ($w[5] ?? false);
+            $data = Widgets::build($key, $term, $wide);
+            $row = ['title' => $title, 'area' => $area, 'wide' => $wide] + $data;
+            if ($kind === 'kpi') {
+                $kpis[$key] = $row;
+            } else {
+                $charts[$key] = $row;
+            }
+        }
+        $this->view('dashboard/overview', [
+            'title' => 'Dashboard',
+            'terms' => $terms,
+            'term' => $term,
+            'kpis' => $kpis,
+            'charts' => $charts,
+            'asOf' => date('H:i'),
+        ]);
+    }
+
+    /** School growth: five-year trend KPIs + panels, now part of Analytics. */
+    public function growth(): void
+    {
+        [$terms, $term] = $this->term();
+        if (!Analytics::growthCards()) {
+            flash('info', 'School growth charts need at least two academic years of records.');
+            redirect('analytics');
+        }
+        $cards = Analytics::render($term, 'growth');
+        $this->view('analytics/growth', [
+            'title' => 'School growth',
+            'terms' => $terms,
+            'term' => $term,
+            'kpis' => array_intersect_key($cards, array_flip(Analytics::GROWTH_KPIS)),
+            'panels' => array_intersect_key($cards, array_flip(Analytics::GROWTH_PANELS)),
+        ]);
     }
 
     /** Live refresh (every 60 s): each card's HTML, rebuilt with the same permission and module checks. */

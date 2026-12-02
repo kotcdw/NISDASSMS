@@ -15,7 +15,6 @@ $router->post('apply/status', 'ApplyController@checkStatus', null);
 // Account
 $router->get('dashboard', 'DashboardController@index', 'staff');
 $router->get('dashboard/widget/{slug}', 'DashboardController@widget', 'staff');
-$router->get('dashboard/live', 'DashboardController@live', 'staff');
 $router->get('login/verify', 'AuthController@showVerify', null);
 $router->post('login/verify', 'AuthController@verify', null);
 $router->get('account/security', 'AccountController@security');
@@ -522,6 +521,7 @@ $router->post('bece/results', 'BeceController@saveResults', 'bece.manage');
 $router->post('messages/balance', 'MessageController@smsBalance', 'app.configure');
 $router->post('fees/settings/test', 'FeeController@paymentTest', 'app.configure');
 $router->get('analytics', 'AnalyticsController@index', 'analytics.view');
+$router->get('analytics/growth', 'DashboardController@growth', 'analytics.view');
 $router->get('pupils/class-list', 'PupilDocsController@classList', 'pupils.view');
 $router->get('pupils/admission-register', 'PupilDocsController@admissionRegister', 'pupils.view');
 $router->get('pupils/id-cards', 'PupilDocsController@idCards', 'pupils.view');

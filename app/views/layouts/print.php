@@ -11,6 +11,7 @@
 <body>
 <div class="toolbar no-print">
     <button type="button" data-print>Print / Save as PDF</button>
+    <?= $toolbar ?? '' ?>
 </div>
 <?= $content ?>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
